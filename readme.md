@@ -1,40 +1,62 @@
-# THIS IS THE DEVELOP BRANCH
+# PQMK
 
-Warning- This is the `develop` branch of QMK Firmware. You may encounter broken code here. Please see [Breaking Changes](https://docs.qmk.fm/#/breaking_changes) for more information.
+**Post-Quantum Mechanical Keyboard firmware.** No lattices were harmed.
 
-# Quantum Mechanical Keyboard Firmware
+PQMK is a fork of [QMK Firmware](https://github.com/qmk/qmk_firmware). It follows QMK's `develop` branch closely and adds what QMK doesn't take yet, starting with first-class support for wireless keyboards: USB, Bluetooth and 2.4 GHz in one firmware, with the keyboard choosing its connection at runtime.
 
-[![Current Version](https://img.shields.io/github/tag/qmk/qmk_firmware.svg)](https://github.com/qmk/qmk_firmware/tags)
-[![Discord](https://img.shields.io/discord/440868230475677696.svg)](https://discord.gg/qmk)
-[![Docs Status](https://img.shields.io/badge/docs-ready-orange.svg)](https://docs.qmk.fm)
-[![GitHub contributors](https://img.shields.io/github/contributors/qmk/qmk_firmware.svg)](https://github.com/qmk/qmk_firmware/pulse/monthly)
-[![GitHub forks](https://img.shields.io/github/forks/qmk/qmk_firmware.svg?style=social&label=Fork)](https://github.com/qmk/qmk_firmware/)
+PQMK is an independent project. It is not affiliated with or endorsed by the QMK project, but it builds on the work of everyone who has contributed to QMK, and of [tmk](https://github.com/tmk/tmk_keyboard) before it.
 
-This is a keyboard firmware based on the [tmk\_keyboard firmware](https://github.com/tmk/tmk_keyboard) with some useful features for Atmel AVR and ARM controllers, and more specifically, the [OLKB product line](https://olkb.com), the [ErgoDox EZ](https://ergodox-ez.com) keyboard, and the Clueboard product line.
+## What PQMK adds
 
-## Documentation
+**Connection hosts.** QMK's fixed USB / Bluetooth / 2.4 GHz split becomes a table of hosts, and keyboards can register their own. Building on that:
+- hosts can have `connect`/`disconnect` and `is_connected` callbacks;
+- the Bluetooth profile keycodes are implemented, for drivers that support profiles;
+- USB can be stopped while another host is active, so a keyboard on a cable can still use its radio;
+- on ChibiOS, USB suspend can be handled without blocking (`USB_SUSPEND_NONBLOCKING`), so the keyboard keeps running, and can switch to wireless, while the USB host sleeps.
 
-* [See the official documentation on docs.qmk.fm](https://docs.qmk.fm)
+**Indicators with the lighting off.** With `RGB_MATRIX_INDICATORS_WHEN_DISABLED` (or the LED matrix equivalent), indicators such as battery and connection status stay visible when the per-key lighting is turned off.
 
-The docs are powered by [VitePress](https://vitepress.dev/). They are also viewable offline; see [Previewing the Documentation](https://docs.qmk.fm/#/contributing?id=previewing-the-documentation) for more details.
+**Drivers and keyboards:**
+- a driver for the Linker wireless module, a Bluetooth and 2.4 GHz module used by many tri-mode keyboards;
+- the [Royal Kludge R87 Pro (tri-mode)](keyboards/royal_kludge/r87pro_tri_mode/).
 
-You can request changes by making a fork and opening a [pull request](https://github.com/qmk/qmk_firmware/pulls).
+See [the wireless documentation](docs/features/wireless.md) for the details.
 
-## Supported Keyboards
+Everything else is QMK: the features, keyboards, keymaps and tools all work as they do there, and [QMK's documentation](https://docs.qmk.fm) applies.
 
-* [Planck](/keyboards/planck/)
-* [Preonic](/keyboards/preonic/)
-* [ErgoDox EZ](/keyboards/ergodox_ez/)
-* [Clueboard](/keyboards/clueboard/)
-* [Cluepad](/keyboards/clueboard/17/)
-* [Atreus](/keyboards/atreus/)
+## Getting started
 
-The project also includes community support for [lots of other keyboards](/keyboards/).
+Set up the [QMK CLI](https://docs.qmk.fm/newbs_getting_started) as usual, then point it at PQMK:
 
-## Maintainers
+```sh
+qmk setup -b main postqmk/pqmk_firmware
+```
 
-QMK is developed and maintained by Jack Humbert of OLKB with contributions from the community, and of course, [Hasu](https://github.com/tmk). The OLKB product firmwares are maintained by [Jack Humbert](https://github.com/jackhumbert), the Ergodox EZ by [ZSA Technology Labs](https://github.com/zsa), the Clueboard by [Zach White](https://github.com/skullydazed), and the Atreus by [Phil Hagelberg](https://github.com/technomancy).
+Building and flashing work as in QMK, for example:
 
-## Official Website
+```sh
+qmk compile -kb royal_kludge/r87pro_tri_mode -km via
+qmk flash -kb royal_kludge/r87pro_tri_mode -km via
+```
 
-[qmk.fm](https://qmk.fm) is the official website of QMK, where you can find links to this page, the documentation, and the keyboards supported by QMK.
+If you already have a QMK checkout, you can add PQMK as a remote instead:
+
+```sh
+git remote add pqmk https://github.com/postqmk/pqmk_firmware.git
+git fetch pqmk
+git switch -c pqmk-main pqmk/main
+```
+
+## How PQMK relates to QMK
+
+- **`main` is regularly merged with QMK's `develop` branch,** so new keyboards, features and fixes from QMK arrive here too. It is never rebased, so clones and open pull requests stay valid.
+- **Changes that could go upstream** are developed as branches on QMK's `develop` and offered to QMK when there's interest. PQMK carries them in the meantime.
+- **QMK's names are kept:** the `qmk` CLI, keycodes and configuration options are unchanged, so keymaps and userspace code work in both.
+
+## Contributing
+
+Pull requests are welcome. Base them on `main`, or on QMK's `develop` if the change could also go upstream. QMK's [coding conventions](https://docs.qmk.fm/coding_conventions_c) and [PR checklist](https://docs.qmk.fm/pr_checklist) apply.
+
+## License
+
+Like QMK, PQMK is licensed under the GNU General Public License, version 2 or later. Some files are under compatible licenses; see the header of each file.
