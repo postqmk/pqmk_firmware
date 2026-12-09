@@ -13,6 +13,8 @@ on:
 jobs:
   stale:
     runs-on: ubuntu-latest
+
+    if: github.repository == 'qmk/qmk_firmware'
     steps:
       - uses: actions/stale@main
         with:
