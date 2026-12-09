@@ -83,6 +83,10 @@ static uint8_t         led_last_effect    = UINT8_MAX;
 static uint8_t         led_current_effect = 0;
 static effect_params_t led_effect_params  = {0, LED_FLAG_ALL, false};
 static led_task_states led_task_state     = SYNCING;
+#ifdef LED_MATRIX_INDICATORS_WHEN_DISABLED
+static bool led_render_indicators = false;
+static bool led_last_indicators   = false;
+#endif
 
 // double buffers
 static uint32_t led_timer_buffer;
@@ -233,6 +237,25 @@ static bool led_matrix_none(effect_params_t *params) {
     return false;
 }
 
+#ifdef LED_MATRIX_INDICATORS_WHEN_DISABLED
+// Clears every frame, so indicators drawn over it don't linger.
+static bool led_matrix_none_indicators(effect_params_t *params) {
+    LED_MATRIX_USE_LIMITS(led_min, led_max);
+    for (uint8_t i = led_min; i < led_max; i++) {
+        led_matrix_set_value(i, 0);
+    }
+    return led_matrix_check_finished_leds(led_max);
+}
+#endif
+
+static inline bool led_indicators_enabled(uint8_t effect) {
+#ifdef LED_MATRIX_INDICATORS_WHEN_DISABLED
+    return led_render_indicators;
+#else
+    return effect != LED_MATRIX_NONE;
+#endif
+}
+
 static void led_task_timers(void) {
 #if defined(LED_MATRIX_KEYREACTIVE_ENABLED)
     uint32_t deltaTime = sync_timer_elapsed32(led_timer_buffer);
@@ -278,6 +301,10 @@ static void led_task_start(void) {
 
     // Set effect to be renedered
     led_current_effect = suspend_backlight || !led_matrix_eeconfig.enable ? 0 : led_matrix_eeconfig.mode;
+#ifdef LED_MATRIX_INDICATORS_WHEN_DISABLED
+    // Indicators stay on while the matrix is disabled, but not while it's suspended or timed out.
+    led_render_indicators = !suspend_backlight;
+#endif
 
     // next task
     led_task_state = RENDERING;
@@ -286,6 +313,10 @@ static void led_task_start(void) {
 static void led_task_render(uint8_t effect) {
     bool rendering         = false;
     led_effect_params.init = (effect != led_last_effect) || (led_matrix_eeconfig.enable != led_last_enable);
+#ifdef LED_MATRIX_INDICATORS_WHEN_DISABLED
+    // E.g. going from disabled to suspended must clear the indicators.
+    led_effect_params.init |= led_render_indicators != led_last_indicators;
+#endif
     if (led_effect_params.flags != led_matrix_eeconfig.flags) {
         led_effect_params.flags = led_matrix_eeconfig.flags;
         led_matrix_set_value_all(0);
@@ -295,6 +326,12 @@ static void led_task_render(uint8_t effect) {
     // and/or request PWM buffer updates.
     switch (effect) {
         case LED_MATRIX_NONE:
+#ifdef LED_MATRIX_INDICATORS_WHEN_DISABLED
+            if (led_render_indicators) {
+                rendering = led_matrix_none_indicators(&led_effect_params);
+                break;
+            }
+#endif
             rendering = led_matrix_none(&led_effect_params);
             break;
 
@@ -338,8 +375,8 @@ static void led_task_render(uint8_t effect) {
     // next task
     if (!rendering) {
         led_task_state = FLUSHING;
-        if (!led_effect_params.init && effect == LED_MATRIX_NONE) {
-            // We only need to flush once if we are LED_MATRIX_NONE
+        if (!led_effect_params.init && effect == LED_MATRIX_NONE && !led_indicators_enabled(effect)) {
+            // We only need to flush once if we are LED_MATRIX_NONE, unless indicators are drawn over it
             led_task_state = SYNCING;
         }
     }
@@ -349,6 +386,9 @@ static void led_task_flush(uint8_t effect) {
     // update last trackers after the first full render so we can init over several frames
     led_last_effect = effect;
     led_last_enable = led_matrix_eeconfig.enable;
+#ifdef LED_MATRIX_INDICATORS_WHEN_DISABLED
+    led_last_indicators = led_render_indicators;
+#endif
 
     // update pwm buffers
     led_matrix_update_pwm_buffers();
@@ -368,7 +408,7 @@ void led_matrix_task(void) {
             break;
         case RENDERING:
             led_task_render(effect);
-            if (effect) {
+            if (led_indicators_enabled(effect)) {
                 if (led_task_state == FLUSHING) {
                     led_matrix_indicators(); // ensure we only draw basic indicators once rendering is finished
                 }

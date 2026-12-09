@@ -98,6 +98,10 @@ This is a C header file that is one of the first things included, and will persi
   * sets the number of milliseconds to pause after sending a wakeup packet.
     Disabled by default, you might want to set this to 200 (or higher) if the
     keyboard does not wake up properly after suspending.
+* `#define USB_STOP_WHEN_INACTIVE`
+  * stops USB while another [connection host](features/wireless#stopping-usb) is selected, so the computer doesn't see an idle keyboard. ChibiOS only, requires `CONNECTION_ENABLE`.
+* `#define USB_SUSPEND_NONBLOCKING`
+  * handles USB suspend [without blocking](features/wireless#usb-suspend) the rest of the firmware, instead of the USB startup check's suspend loop. ChibiOS only.
 * `#define F_SCL 100000L`
   * sets the I2C clock rate speed for keyboards using I2C. The default is `400000L`, except for keyboards using `split_common`, where the default is `100000L`.
 
@@ -436,7 +440,7 @@ Use these to enable or disable building certain features. The more you have enab
 * `USB_WAIT_FOR_ENUMERATION`
   * Forces the keyboard to wait for a USB connection to be established before it starts up
 * `NO_USB_STARTUP_CHECK`
-  * Disables usb suspend check after keyboard startup. Usually the keyboard waits for the host to wake it up before any tasks are performed. This is useful for split keyboards as one half will not get a wakeup call but must send commands to the master.
+  * Disables usb suspend check after keyboard startup. Usually the keyboard waits for the host to wake it up before any tasks are performed. This is useful for split keyboards as one half will not get a wakeup call but must send commands to the master. The keyboard then doesn't power down while USB is suspended, unless it defines `USB_SUSPEND_NONBLOCKING`.
 * `DEFERRED_EXEC_ENABLE`
   * Enables deferred executor support -- timed delays before callbacks are invoked. See [deferred execution](custom_quantum_functions#deferred-execution) for more information.
 * `DYNAMIC_TAPPING_TERM_ENABLE`

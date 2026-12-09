@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "connection.h"
 #include "eeconfig.h"
-#include "usb_util.h"
+#include "host.h"
 #include "util.h"
 
 #ifdef BLUETOOTH_ENABLE
@@ -24,18 +24,72 @@ __attribute__((weak)) void set_output_user(uint8_t output) {}
 #    define CONNECTION_HOST_DEFAULT CONNECTION_HOST_AUTO
 #endif
 
-static const connection_host_t host_candidates[] = {
-    CONNECTION_HOST_AUTO,
-    CONNECTION_HOST_USB,
+typedef struct connection_host_entry_t {
+    connection_host_t host;
+    host_driver_t    *driver; // NULL: the USB stack's driver, see host_set_driver()
+} connection_host_entry_t;
+
+// Hosts provided by QMK, in auto-detection priority order. Keyboard-registered hosts follow.
+static const connection_host_entry_t core_hosts[] = {
+    {CONNECTION_HOST_USB, NULL},
 #ifdef BLUETOOTH_ENABLE
-    CONNECTION_HOST_BLUETOOTH,
-#endif
-#if 0
-    CONNECTION_HOST_2P4GHZ,
+    {CONNECTION_HOST_BLUETOOTH, &bluetooth_driver},
 #endif
 };
 
-#define HOST_CANDIDATES_COUNT ARRAY_SIZE(host_candidates)
+#define CORE_HOST_COUNT ARRAY_SIZE(core_hosts)
+
+static connection_host_entry_t kb_hosts[CONNECTION_MAX_HOSTS];
+static uint8_t                 kb_host_count = 0;
+
+static uint8_t host_count(void) {
+    return CORE_HOST_COUNT + kb_host_count;
+}
+
+// Core hosts first, then keyboard-registered hosts; callers keep index < host_count().
+static const connection_host_entry_t *host_at(uint8_t index) {
+    return index < CORE_HOST_COUNT ? &core_hosts[index] : &kb_hosts[index - CORE_HOST_COUNT];
+}
+
+static const connection_host_entry_t *find_host(connection_host_t host) {
+    for (uint8_t i = 0; i < host_count(); i++) {
+        if (host_at(i)->host == host) {
+            return host_at(i);
+        }
+    }
+    return NULL;
+}
+
+bool connection_register_host(connection_host_t host, host_driver_t *driver) {
+    if (!driver || host == CONNECTION_HOST_AUTO || host == CONNECTION_HOST_NONE || host == CONNECTION_HOST_INVALID) {
+        return false;
+    }
+    if (find_host(host) || kb_host_count >= CONNECTION_MAX_HOSTS) {
+        return false;
+    }
+
+    kb_hosts[kb_host_count++] = (connection_host_entry_t){.host = host, .driver = driver};
+    return true;
+}
+
+bool connection_host_is_available(connection_host_t host) {
+    return host == CONNECTION_HOST_AUTO || host == CONNECTION_HOST_NONE || find_host(host) != NULL;
+}
+
+host_driver_t *connection_get_host_driver(connection_host_t host) {
+    const connection_host_entry_t *entry = find_host(host);
+    if (!entry) {
+        return NULL;
+    }
+    return entry->driver ? entry->driver : host_get_driver();
+}
+
+// Hosts that next/prev cycle through: 'auto', then every available host.
+#define CANDIDATE_COUNT (1 + host_count())
+
+static connection_host_t candidate(uint8_t index) {
+    return index == 0 ? CONNECTION_HOST_AUTO : host_at(index - 1)->host;
+}
 
 static connection_config_t config = {.desired_host = CONNECTION_HOST_INVALID};
 
@@ -64,7 +118,7 @@ static void handle_host_changed(void) {
 }
 
 void connection_set_host_noeeprom(connection_host_t host) {
-    if (config.desired_host == host) {
+    if (config.desired_host == host || !connection_host_is_available(host)) {
         return;
     }
 
@@ -81,14 +135,14 @@ void connection_set_host(connection_host_t host) {
 
 void connection_next_host_noeeprom(void) {
     uint8_t next = 0;
-    for (uint8_t i = 0; i < HOST_CANDIDATES_COUNT; i++) {
-        if (host_candidates[i] == config.desired_host) {
-            next = i == HOST_CANDIDATES_COUNT - 1 ? 0 : i + 1;
+    for (uint8_t i = 0; i < CANDIDATE_COUNT; i++) {
+        if (candidate(i) == config.desired_host) {
+            next = i == CANDIDATE_COUNT - 1 ? 0 : i + 1;
             break;
         }
     }
 
-    connection_set_host_noeeprom(host_candidates[next]);
+    connection_set_host_noeeprom(candidate(next));
 }
 
 void connection_next_host(void) {
@@ -99,14 +153,14 @@ void connection_next_host(void) {
 
 void connection_prev_host_noeeprom(void) {
     uint8_t next = 0;
-    for (uint8_t i = 0; i < HOST_CANDIDATES_COUNT; i++) {
-        if (host_candidates[i] == config.desired_host) {
-            next = i == 0 ? HOST_CANDIDATES_COUNT - 1 : i - 1;
+    for (uint8_t i = 0; i < CANDIDATE_COUNT; i++) {
+        if (candidate(i) == config.desired_host) {
+            next = i == 0 ? CANDIDATE_COUNT - 1 : i - 1;
             break;
         }
     }
 
-    connection_set_host_noeeprom(host_candidates[next]);
+    connection_set_host_noeeprom(candidate(next));
 }
 
 void connection_prev_host(void) {
@@ -120,22 +174,61 @@ connection_host_t connection_get_host_raw(void) {
 }
 
 connection_host_t connection_auto_detect_host(void) {
-    if (usb_connected_state()) {
-        return CONNECTION_HOST_USB;
+    for (uint8_t i = 0; i < host_count(); i++) {
+        host_driver_t *driver = connection_get_host_driver(host_at(i)->host);
+        if (driver && (!driver->is_connected || driver->is_connected())) {
+            return host_at(i)->host;
+        }
     }
-
-#ifdef BLUETOOTH_ENABLE
-    if (bluetooth_is_connected()) {
-        return CONNECTION_HOST_BLUETOOTH;
-    }
-#endif
 
     return CONNECTION_HOST_NONE;
 }
 
 connection_host_t connection_get_host(void) {
-    if (config.desired_host == CONNECTION_HOST_AUTO) {
+    connection_host_t host = config.desired_host;
+
+    // A stored host that this firmware doesn't provide falls back to auto-detection.
+    if (host == CONNECTION_HOST_AUTO || !connection_host_is_available(host)) {
         return connection_auto_detect_host();
     }
-    return config.desired_host;
+    return host;
+}
+
+static host_driver_t *profile_driver(connection_host_t host) {
+    host_driver_t *driver = connection_get_host_driver(host);
+    return (driver && driver->profile_count && driver->get_profile && driver->set_profile) ? driver : NULL;
+}
+
+uint8_t connection_get_profile(connection_host_t host) {
+    host_driver_t *driver = profile_driver(host);
+    return driver ? driver->get_profile() : 0;
+}
+
+void connection_set_profile(connection_host_t host, uint8_t profile) {
+    host_driver_t *driver = profile_driver(host);
+    if (driver && profile < driver->profile_count) {
+        driver->set_profile(profile);
+    }
+}
+
+void connection_next_profile(connection_host_t host) {
+    host_driver_t *driver = profile_driver(host);
+    if (driver) {
+        driver->set_profile((driver->get_profile() + 1) % driver->profile_count);
+    }
+}
+
+void connection_prev_profile(connection_host_t host) {
+    host_driver_t *driver = profile_driver(host);
+    if (driver) {
+        uint8_t profile = driver->get_profile();
+        driver->set_profile(profile ? profile - 1 : driver->profile_count - 1);
+    }
+}
+
+void connection_unpair(connection_host_t host) {
+    host_driver_t *driver = connection_get_host_driver(host);
+    if (driver && driver->unpair) {
+        driver->unpair();
+    }
 }

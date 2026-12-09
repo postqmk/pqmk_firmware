@@ -1,0 +1,44 @@
+# Royal Kludge R87 Pro (tri-mode)
+
+A TKL keyboard with a volume knob and a side light bar, which connects over USB, Bluetooth (three devices) or a 2.4 GHz dongle.
+
+* Keyboard Maintainer: [iksteen](https://github.com/iksteen)
+* Hardware Supported: R87 Pro tri-mode PCB (WB32FQ95, Linker wireless module), USB ID `342D:E45C`
+* Hardware Availability: [rkgaming.com](https://www.rkgaming.com)
+
+Make example for this keyboard (after setting up your build environment):
+
+    make royal_kludge/r87pro_tri_mode:default
+
+Flashing example for this keyboard:
+
+    make royal_kludge/r87pro_tri_mode:default:flash
+
+See the [build environment setup](https://docs.qmk.fm/#/getting_started_build_tools) and the [make instructions](https://docs.qmk.fm/#/getting_started_make_guide) for more information. Brand new to QMK? Start with our [Complete Newbs Guide](https://docs.qmk.fm/#/newbs).
+
+## Bootloader
+
+Enter the bootloader in 3 ways:
+
+* **Bootmagic reset**: Hold down the Escape key while plugging in the cable. This also clears the settings.
+* **Physical reset button**: Hold the reset button on the PCB while plugging in the cable.
+* **Keycode in layout**: Press Fn + Right Shift + Escape in the default keymap.
+
+## Default keymap
+
+| Keys                    | Function                                              |
+|-------------------------|-------------------------------------------------------|
+| Fn + Q / W / E          | Bluetooth device 1 / 2 / 3 (hold 3 s to pair)         |
+| Fn + P                  | 2.4 GHz dongle (hold 3 s to pair)                     |
+| Fn + A / S              | Windows / macOS layout                                |
+| Fn + Left GUI           | Lock the Windows key                                  |
+| Fn + Enter (hold)       | Show the battery level on the number row (wireless)   |
+| Fn + Space (hold 3 s)   | Reset all settings                                    |
+| Fn + B                  | Toggle NKRO                                           |
+| Fn + Backspace          | Toggle the key lighting                               |
+| Fn + PrtSc / ScrLk      | Edit custom lighting / next lighting effect           |
+| Fn + Ins / Home         | Next side light preset / next hue                     |
+| Fn + 1 / 2 / 3          | Custom per-key lighting slot 1 / 2 / 3                |
+| Fn + arrows             | Lighting brightness and speed                         |
+
+The connection mode switch on the back selects USB, Bluetooth or 2.4 GHz. The Bluetooth device keys are the standard `BT_PRF1`–`BT_PRF3` keycodes, which only work with the switch on Bluetooth; `BT_NEXT`, `BT_PREV` and `BT_UNPR` work too. To set up a custom lighting slot, select it, press Fn + PrtSc, tap keys to cycle their colour, and press Fn + PrtSc again to save.

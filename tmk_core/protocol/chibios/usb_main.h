@@ -32,6 +32,17 @@ void init_usb_driver(USBDriver *usbp);
 /* Restart the USB driver and bus */
 void restart_usb_driver(USBDriver *usbp);
 
+/* Device status bit set by the host when it allows remote wakeup */
+#define USB_GETSTATUS_REMOTE_WAKEUP_ENABLED (2U)
+
+/* Stop the USB driver and drop off the bus; restart_usb_driver() brings it back */
+void stop_usb_driver(USBDriver *usbp);
+
+#if defined(USB_SUSPEND_NONBLOCKING)
+/* Handle USB suspend without blocking, see USB_SUSPEND_NONBLOCKING */
+void usb_suspend_task(void);
+#endif
+
 bool send_report(usb_endpoint_in_lut_t endpoint, void *report, size_t size);
 
 /* ---------------

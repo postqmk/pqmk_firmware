@@ -36,32 +36,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #    include "connection.h"
 #endif
 
-#ifdef BLUETOOTH_ENABLE
-#    include "bluetooth.h"
-
-static void bluetooth_send_extra(report_extra_t *report) {
-    switch (report->report_id) {
-        case REPORT_ID_SYSTEM:
-            bluetooth_send_system(report->usage);
-            return;
-        case REPORT_ID_CONSUMER:
-            bluetooth_send_consumer(report->usage);
-            return;
-    }
-}
-
-host_driver_t bt_driver = {
-    .keyboard_leds = bluetooth_keyboard_leds,
-    .send_keyboard = bluetooth_send_keyboard,
-    .send_nkro     = bluetooth_send_nkro,
-    .send_mouse    = bluetooth_send_mouse,
-    .send_extra    = bluetooth_send_extra,
-#    ifdef RAW_ENABLE
-    .send_raw_hid = bluetooth_send_raw_hid,
-#    endif
-};
-#endif
-
 #ifdef NKRO_ENABLE
 #    include "keycode_config.h"
 extern keymap_config_t keymap_config;
@@ -80,7 +54,9 @@ host_driver_t *host_get_driver(void) {
 }
 
 #ifdef CONNECTION_ENABLE
-static connection_host_t active_host = CONNECTION_HOST_NONE;
+// The protocol starts USB before the first host_task(), so it's the active host until then: switching away at
+// startup calls its disconnect callback.
+static connection_host_t active_host = CONNECTION_HOST_USB;
 
 __attribute__((weak)) void host_disconnect_active_driver_user(connection_host_t host) {}
 __attribute__((weak)) void host_disconnect_active_driver_kb(connection_host_t host) {}
@@ -88,15 +64,25 @@ __attribute__((weak)) void host_disconnect_active_driver_kb(connection_host_t ho
 __attribute__((weak)) void host_connect_active_driver_user(connection_host_t host) {}
 __attribute__((weak)) void host_connect_active_driver_kb(connection_host_t host) {}
 
-// TODO: Additionally have host_driver_t handle swap
+// Release everything on the old host, then hand over to the new one.
 static void host_update_active_driver(connection_host_t current, connection_host_t next) {
-    host_disconnect_active_driver_user(current);
-    host_disconnect_active_driver_kb(current);
-
     if (current != CONNECTION_HOST_NONE) {
         clear_keyboard();
     }
 
+    host_driver_t *old_driver = connection_get_host_driver(current);
+    if (old_driver && old_driver->disconnect) {
+        old_driver->disconnect();
+    }
+    host_disconnect_active_driver_user(current);
+    host_disconnect_active_driver_kb(current);
+
+    active_host = next;
+
+    host_driver_t *new_driver = connection_get_host_driver(next);
+    if (new_driver && new_driver->connect) {
+        new_driver->connect();
+    }
     host_connect_active_driver_user(next);
     host_connect_active_driver_kb(next);
 }
@@ -112,41 +98,29 @@ void host_task(void) {
     connection_host_t next_host = connection_get_host();
     if (next_host != active_host) {
         host_update_active_driver(active_host, next_host);
-
-        active_host = next_host;
     }
 #endif
 }
 
 static host_driver_t *host_get_active_driver(void) {
 #ifdef CONNECTION_ENABLE
-    switch (active_host) {
-#    ifdef BLUETOOTH_ENABLE
-        case CONNECTION_HOST_BLUETOOTH:
-            return &bt_driver;
-#    endif
-        case CONNECTION_HOST_NONE:
-            return NULL;
-        default:
-            break;
-    }
-#endif
+    return connection_get_host_driver(active_host);
+#else
     return driver;
+#endif
 }
 
 bool host_can_send_nkro(void) {
+    host_driver_t *driver = host_get_active_driver();
+
 #ifdef CONNECTION_ENABLE
-    switch (active_host) {
-#    ifdef BLUETOOTH_ENABLE
-        case CONNECTION_HOST_BLUETOOTH:
-            return bluetooth_can_send_nkro();
-#    endif
-        case CONNECTION_HOST_NONE:
-            return false;
-        default:
-            break;
+    if (!driver) {
+        return false;
     }
 #endif
+    if (driver && driver->can_send_nkro) {
+        return driver->can_send_nkro();
+    }
 
     return usb_device_state_get_protocol() == USB_PROTOCOL_REPORT;
 }

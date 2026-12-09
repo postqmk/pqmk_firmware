@@ -32,6 +32,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "wait.h"
 #include "usb_descriptor_common.h"
 #include "usb_device_state.h"
+#include "usb_util.h"
 
 #ifdef RAW_ENABLE
 #    include "raw_hid.h"
@@ -229,6 +230,7 @@ static host_driver_t driver = {
 #ifdef RAW_ENABLE
     .send_raw_hid = send_raw_hid,
 #endif
+    .is_connected = usb_connected_state,
 };
 
 host_driver_t *vusb_driver(void) {

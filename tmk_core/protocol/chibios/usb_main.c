@@ -28,6 +28,13 @@
 #include "usb_driver.h"
 #include "usb_types.h"
 
+#if defined(USB_SUSPEND_NONBLOCKING)
+#    include "keyboard.h"
+#    if defined(CONNECTION_ENABLE)
+#        include "connection.h"
+#    endif
+#endif
+
 #ifdef RAW_ENABLE
 #    include "raw_hid.h"
 #endif
@@ -373,6 +380,68 @@ __attribute__((weak)) void restart_usb_driver(USBDriver *usbp) {
     usbStart(usbp, &usbcfg);
     usbConnectBus(usbp);
 }
+
+void stop_usb_driver(USBDriver *usbp) {
+    usbDisconnectBus(usbp);
+    usbStop(usbp);
+
+    for (int i = 0; i < USB_ENDPOINT_IN_COUNT; i++) {
+        usb_endpoint_in_stop(&usb_endpoints_in[i]);
+    }
+
+    for (int i = 0; i < USB_ENDPOINT_OUT_COUNT; i++) {
+        usb_endpoint_out_stop(&usb_endpoints_out[i]);
+    }
+
+    // Coming back is like waking up: the configuration after a restart resumes the keyboard.
+    last_suspend_state = true;
+}
+
+#if defined(USB_SUSPEND_NONBLOCKING)
+/*
+ * Like the USB startup check's suspend loop, but without blocking the rest of the firmware
+ * (e.g. a mode switch, a wireless module or the battery): power down while USB is the active
+ * host and the computer suspends it, and wake the computer on key activity.
+ */
+void usb_suspend_task(void) {
+    static bool     powered_down = false;
+    static uint32_t suspend_time = 0;
+
+    bool suspended = USB_DRIVER.state == USB_SUSPENDED;
+#    if defined(CONNECTION_ENABLE)
+    // Another host doesn't care whether USB is suspended.
+    suspended = suspended && connection_get_host() == CONNECTION_HOST_USB;
+#    endif
+
+    if (!suspended) {
+        if (powered_down) {
+            powered_down = false;
+            // A resume from the computer has already woken the keyboard; anything else (switching to another host,
+            // USB being stopped or reset) hasn't.
+            if (last_suspend_state) {
+                suspend_wakeup_init();
+            }
+        }
+        return;
+    }
+
+    if (!powered_down) {
+        powered_down = true;
+        suspend_time = timer_read32();
+        suspend_power_down();
+        return;
+    }
+
+    if (last_input_activity_elapsed() < timer_elapsed32(suspend_time) && (USB_DRIVER.status & USB_GETSTATUS_REMOTE_WAKEUP_ENABLED)) {
+        usbWakeupHost(&USB_DRIVER);
+#    if USB_SUSPEND_WAKEUP_DELAY > 0
+        // Let hubs, KVMs and monitors settle before sending reports.
+        wait_ms(USB_SUSPEND_WAKEUP_DELAY);
+#    endif
+        suspend_time = timer_read32();
+    }
+}
+#endif
 
 /* ---------------------------------------------------------
  *                  Keyboard functions

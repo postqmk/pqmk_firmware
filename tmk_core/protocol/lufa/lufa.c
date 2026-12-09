@@ -50,6 +50,7 @@
 #include "usb_descriptor.h"
 #include "lufa.h"
 #include "usb_device_state.h"
+#include "usb_util.h"
 #include <util/atomic.h>
 
 #ifdef VIRTSER_ENABLE
@@ -89,6 +90,7 @@ host_driver_t lufa_driver = {
 #ifdef RAW_ENABLE
     .send_raw_hid = send_raw_hid,
 #endif
+    .is_connected = usb_connected_state,
 };
 
 void send_report(uint8_t endpoint, void *report, size_t size) {

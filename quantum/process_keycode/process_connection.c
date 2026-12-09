@@ -30,15 +30,16 @@ bool process_connection(uint16_t keycode, keyrecord_t *record) {
                 return false;
 
             case QK_BLUETOOTH_PROFILE_NEXT:
+                connection_next_profile(CONNECTION_HOST_BLUETOOTH);
+                return false;
             case QK_BLUETOOTH_PROFILE_PREV:
+                connection_prev_profile(CONNECTION_HOST_BLUETOOTH);
+                return false;
             case QK_BLUETOOTH_UNPAIR:
-            case QK_BLUETOOTH_PROFILE1:
-            case QK_BLUETOOTH_PROFILE2:
-            case QK_BLUETOOTH_PROFILE3:
-            case QK_BLUETOOTH_PROFILE4:
-            case QK_BLUETOOTH_PROFILE5:
-                // As-yet unimplemented.
-                // When implementation is done, ensure `docs/keycodes.md`, `docs/features/bluetooth.md` are updated accordingly.
+                connection_unpair(CONNECTION_HOST_BLUETOOTH);
+                return false;
+            case QK_BLUETOOTH_PROFILE1 ... QK_BLUETOOTH_PROFILE5:
+                connection_set_profile(CONNECTION_HOST_BLUETOOTH, keycode - QK_BLUETOOTH_PROFILE1);
                 return false;
         }
     }

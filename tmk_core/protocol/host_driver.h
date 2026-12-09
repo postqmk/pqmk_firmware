@@ -18,6 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #pragma once
 
 #include <stdint.h>
+#include <stdbool.h>
 #include "report.h"
 #ifdef MIDI_ENABLE
 #    include "midi.h"
@@ -32,6 +33,23 @@ typedef struct {
 #ifdef RAW_ENABLE
     void (*send_raw_hid)(uint8_t *, uint8_t);
 #endif
+
+    /* Optional. Reports whether the host is reachable; NULL means always. */
+    bool (*is_connected)(void);
+    /* Optional. Reports whether NKRO reports can be sent; NULL means the USB report protocol decides. */
+    bool (*can_send_nkro)(void);
+
+    /* Optional. Called when the host becomes the active host, e.g. to start a radio. */
+    void (*connect)(void);
+    /* Optional. Called when the host stops being the active host, after its keys have been released. */
+    void (*disconnect)(void);
+
+    /* Optional, for hosts with several pairing slots such as Bluetooth profiles. Profiles are numbered from 0. */
+    uint8_t profile_count;
+    uint8_t (*get_profile)(void);
+    void (*set_profile)(uint8_t profile);
+    /* Optional. Forget the pairing of the current profile, e.g. to pair a new device. */
+    void (*unpair)(void);
 } host_driver_t;
 
 void send_joystick(report_joystick_t *report);

@@ -19,6 +19,12 @@
 
 #include <stdint.h>
 #include "report.h"
+#include "host_driver.h"
+
+/**
+ * \brief Host driver for the Bluetooth connection, built from the functions below.
+ */
+extern host_driver_t bluetooth_driver;
 
 /**
  * \brief Initialize the Bluetooth system.

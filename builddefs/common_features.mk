@@ -928,6 +928,24 @@ ifeq ($(strip $(BLUETOOTH_ENABLE)), yes)
     endif
 endif
 
+VALID_WIRELESS_DRIVER_TYPES := linker
+ifneq ($(strip $(WIRELESS_DRIVER)),)
+    ifeq ($(filter $(strip $(WIRELESS_DRIVER)),$(VALID_WIRELESS_DRIVER_TYPES)),)
+        $(call CATASTROPHIC_ERROR,Invalid WIRELESS_DRIVER,WIRELESS_DRIVER="$(WIRELESS_DRIVER)" is not a valid wireless driver type)
+    endif
+    OPT_DEFS += -DWIRELESS_DRIVER_$(strip $(shell echo $(WIRELESS_DRIVER) | tr '[:lower:]' '[:upper:]'))
+    CONNECTION_ENABLE := yes
+
+    ifeq ($(strip $(WIRELESS_DRIVER)), linker)
+        UART_DRIVER_REQUIRED = yes
+        COMMON_VPATH += $(DRIVER_PATH)/wireless/linker
+        SRC += $(DRIVER_PATH)/wireless/linker/linker.c
+        SRC += $(DRIVER_PATH)/wireless/linker/linker_module.c
+        SRC += $(DRIVER_PATH)/wireless/linker/linker_smsg.c
+        SRC += $(DRIVER_PATH)/wireless/linker/linker_raw.c
+    endif
+endif
+
 ENCODER_ENABLE ?= no
 ENCODER_DRIVER ?= quadrature
 VALID_ENCODER_DRIVER_TYPES := quadrature custom

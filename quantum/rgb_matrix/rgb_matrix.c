@@ -85,6 +85,10 @@ static uint8_t         rgb_last_effect    = UINT8_MAX;
 static uint8_t         rgb_current_effect = 0;
 static effect_params_t rgb_effect_params  = {0, LED_FLAG_ALL, false};
 static rgb_task_states rgb_task_state     = SYNCING;
+#ifdef RGB_MATRIX_INDICATORS_WHEN_DISABLED
+static bool rgb_render_indicators = false;
+static bool rgb_last_indicators   = false;
+#endif
 
 // double buffers
 static uint32_t rgb_timer_buffer;
@@ -277,6 +281,25 @@ static bool rgb_matrix_none(effect_params_t *params) {
     return false;
 }
 
+#ifdef RGB_MATRIX_INDICATORS_WHEN_DISABLED
+// Clears every frame, so indicators drawn over it don't linger.
+static bool rgb_matrix_none_indicators(effect_params_t *params) {
+    RGB_MATRIX_USE_LIMITS(led_min, led_max);
+    for (uint8_t i = led_min; i < led_max; i++) {
+        rgb_matrix_set_color(i, 0, 0, 0);
+    }
+    return rgb_matrix_check_finished_leds(led_max);
+}
+#endif
+
+static inline bool rgb_indicators_enabled(uint8_t effect) {
+#ifdef RGB_MATRIX_INDICATORS_WHEN_DISABLED
+    return rgb_render_indicators;
+#else
+    return effect != RGB_MATRIX_NONE;
+#endif
+}
+
 static void rgb_task_timers(void) {
 #if defined(RGB_MATRIX_KEYREACTIVE_ENABLED)
     uint32_t deltaTime = sync_timer_elapsed32(rgb_timer_buffer);
@@ -322,6 +345,10 @@ static void rgb_task_start(void) {
 
     // Set effect to be renedered
     rgb_current_effect = suspend_backlight || !rgb_matrix_config.enable ? 0 : rgb_matrix_config.mode;
+#ifdef RGB_MATRIX_INDICATORS_WHEN_DISABLED
+    // Indicators stay on while the matrix is disabled, but not while it's suspended or timed out.
+    rgb_render_indicators = !suspend_backlight;
+#endif
 
     // next task
     rgb_task_state = RENDERING;
@@ -330,6 +357,10 @@ static void rgb_task_start(void) {
 static void rgb_task_render(uint8_t effect) {
     bool rendering         = false;
     rgb_effect_params.init = (effect != rgb_last_effect) || (rgb_matrix_config.enable != rgb_last_enable);
+#ifdef RGB_MATRIX_INDICATORS_WHEN_DISABLED
+    // E.g. going from disabled to suspended must clear the indicators.
+    rgb_effect_params.init |= rgb_render_indicators != rgb_last_indicators;
+#endif
     if (rgb_effect_params.flags != rgb_matrix_config.flags) {
         rgb_effect_params.flags = rgb_matrix_config.flags;
         rgb_matrix_set_color_all(0, 0, 0);
@@ -339,6 +370,12 @@ static void rgb_task_render(uint8_t effect) {
     // and/or request PWM buffer updates.
     switch (effect) {
         case RGB_MATRIX_NONE:
+#ifdef RGB_MATRIX_INDICATORS_WHEN_DISABLED
+            if (rgb_render_indicators) {
+                rendering = rgb_matrix_none_indicators(&rgb_effect_params);
+                break;
+            }
+#endif
             rendering = rgb_matrix_none(&rgb_effect_params);
             break;
 
@@ -389,8 +426,8 @@ static void rgb_task_render(uint8_t effect) {
     // next task
     if (!rendering) {
         rgb_task_state = FLUSHING;
-        if (!rgb_effect_params.init && effect == RGB_MATRIX_NONE) {
-            // We only need to flush once if we are RGB_MATRIX_NONE
+        if (!rgb_effect_params.init && effect == RGB_MATRIX_NONE && !rgb_indicators_enabled(effect)) {
+            // We only need to flush once if we are RGB_MATRIX_NONE, unless indicators are drawn over it
             rgb_task_state = SYNCING;
         }
     }
@@ -400,6 +437,9 @@ static void rgb_task_flush(uint8_t effect) {
     // update last trackers after the first full render so we can init over several frames
     rgb_last_effect = effect;
     rgb_last_enable = rgb_matrix_config.enable;
+#ifdef RGB_MATRIX_INDICATORS_WHEN_DISABLED
+    rgb_last_indicators = rgb_render_indicators;
+#endif
 
     // update pwm buffers
     rgb_matrix_update_pwm_buffers();
@@ -419,7 +459,7 @@ void rgb_matrix_task(void) {
             break;
         case RENDERING:
             rgb_task_render(effect);
-            if (effect) {
+            if (rgb_indicators_enabled(effect)) {
                 if (rgb_task_state == FLUSHING) { // ensure we only draw basic indicators once rendering is finished
                     rgb_matrix_indicators();
                 }

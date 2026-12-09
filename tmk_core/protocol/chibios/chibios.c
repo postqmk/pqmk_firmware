@@ -28,6 +28,7 @@
 #include "action.h"
 #include "action_util.h"
 #include "usb_device_state.h"
+#include "usb_util.h"
 #include "mousekey.h"
 #include "led.h"
 #include "sendchar.h"
@@ -45,8 +46,6 @@
 #endif
 #include "suspend.h"
 #include "wait.h"
-
-#define USB_GETSTATUS_REMOTE_WAKEUP_ENABLED (2U)
 
 #ifdef WAIT_FOR_USB
 // TODO: Remove backwards compatibility with old define
@@ -66,6 +65,24 @@ void send_extra(report_extra_t *report);
 void send_raw_hid(uint8_t *data, uint8_t length);
 
 /* host struct */
+#if defined(CONNECTION_ENABLE) && defined(USB_STOP_WHEN_INACTIVE)
+#    include "connection.h"
+
+// Leave the bus while another connection host is active, so the computer doesn't see an idle keyboard.
+static void chibios_connect(void) {
+    if (USB_DRIVER.state == USB_STOP) {
+        restart_usb_driver(&USB_DRIVER);
+    }
+}
+
+static void chibios_disconnect(void) {
+    // Auto-detection needs USB running to notice a cable being plugged in.
+    if (connection_get_host_raw() != CONNECTION_HOST_AUTO) {
+        stop_usb_driver(&USB_DRIVER);
+    }
+}
+#endif
+
 host_driver_t chibios_driver = {
     .keyboard_leds = usb_device_state_get_leds,
     .send_keyboard = send_keyboard,
@@ -74,6 +91,11 @@ host_driver_t chibios_driver = {
     .send_extra    = send_extra,
 #ifdef RAW_ENABLE
     .send_raw_hid = send_raw_hid,
+#endif
+    .is_connected = usb_connected_state,
+#if defined(CONNECTION_ENABLE) && defined(USB_STOP_WHEN_INACTIVE)
+    .connect    = chibios_connect,
+    .disconnect = chibios_disconnect,
 #endif
 };
 
@@ -174,7 +196,9 @@ void protocol_post_init(void) {
 void protocol_pre_task(void) {
     usb_event_queue_task();
 
-#if !defined(NO_USB_STARTUP_CHECK)
+#if defined(USB_SUSPEND_NONBLOCKING)
+    usb_suspend_task();
+#elif !defined(NO_USB_STARTUP_CHECK)
     if (USB_DRIVER.state == USB_SUSPENDED) {
         dprintln("suspending keyboard");
         while (USB_DRIVER.state == USB_SUSPENDED) {
