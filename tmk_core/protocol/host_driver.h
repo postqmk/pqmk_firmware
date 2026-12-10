@@ -53,6 +53,10 @@ typedef struct {
 
     /* Optional. Wake the host's computer from sleep, e.g. USB remote wakeup. */
     void (*wake_host)(void);
+    /* Optional. Reports whether the host still has work in flight, e.g. messages to a module; low power waits for it. */
+    bool (*busy)(void);
+    /* Optional. Called on the active host when the keyboard's low power level (a low_power_level_t) changes. */
+    void (*low_power)(uint8_t level);
 } host_driver_t;
 
 void send_joystick(report_joystick_t *report);

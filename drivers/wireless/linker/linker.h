@@ -37,6 +37,9 @@ void linker_task(void);
 // Ask the module to reconnect to the active host's device.
 void linker_reconnect(void);
 
+// Called by the module code when the module reports its computer suspending or resuming.
+void linker_receive_host_state(bool resume);
+
 // Whether a wireless host is the active host.
 bool linker_is_active(void);
 

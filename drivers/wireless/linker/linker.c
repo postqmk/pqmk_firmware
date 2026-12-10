@@ -4,6 +4,11 @@
 
 #include "quantum.h"
 #include "linker.h"
+#include "linker_smsg.h"
+#ifdef LOW_POWER_ENABLE
+#    include "low_power.h"
+#    include "uart.h"
+#endif
 
 static uint8_t wls_devs      = DEVS_USB; // the device the module is switched to
 static uint8_t bt_profile    = 0;
@@ -37,6 +42,23 @@ void linker_reconnect(void) {
 
 bool linker_is_active(void) {
     return wls_devs != DEVS_USB;
+}
+
+static connection_host_t linker_host(void) {
+    return wls_devs == DEVS_2G4 ? CONNECTION_HOST_2P4GHZ : linker_is_active() ? CONNECTION_HOST_BLUETOOTH : CONNECTION_HOST_NONE;
+}
+
+// The module reports the computer of the device it's connected to suspending or resuming.
+void linker_receive_host_state(bool resume) {
+    connection_host_t host = linker_host();
+    if (host != CONNECTION_HOST_NONE) {
+        connection_host_suspended(host, !resume);
+    }
+}
+
+// Messages are still queued for the module.
+static bool linker_busy(void) {
+    return smsg_is_busy();
 }
 
 bool linker_is_pairing(void) {
@@ -271,6 +293,7 @@ static host_driver_t bt_driver = {
     .get_profile   = bt_get_profile,
     .set_profile   = bt_set_profile,
     .unpair        = bt_unpair,
+    .busy          = linker_busy,
 };
 
 static host_driver_t p2g4_driver = {
@@ -287,6 +310,7 @@ static host_driver_t p2g4_driver = {
     .connect       = p2g4_connect,
     .disconnect    = linker_disconnect,
     .unpair        = p2g4_unpair,
+    .busy          = linker_busy,
 };
 
 __attribute__((weak)) void linker_bt_profile_changed_kb(uint8_t profile) {}
@@ -296,6 +320,10 @@ void linker_init(uint8_t profile) {
     md_init();
     connection_register_host(CONNECTION_HOST_BLUETOOTH, &bt_driver);
     connection_register_host(CONNECTION_HOST_2P4GHZ, &p2g4_driver);
+#ifdef LOW_POWER_ENABLE
+    // The module talking wakes the MCU from stop, for linker_task() to read; it doesn't wake the keyboard by itself.
+    low_power_wake_pin(UART_RX_PIN, LOW_POWER_EDGE_FALLING, LOW_POWER_WAKE_CHECK);
+#endif
 }
 
 void linker_start(void) {

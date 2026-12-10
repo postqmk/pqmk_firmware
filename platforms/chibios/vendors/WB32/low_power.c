@@ -158,12 +158,34 @@ void platform_low_power_arm(pin_t pin, low_power_edge_t edge) {
     armed_mask |= 1 << pad;
 }
 
+#define MODER_INPUT 0U
+#define MODER_ALTERNATE 2U
+
+static uint32_t get_moder(pin_t pin) {
+    return (PAL_PORT(pin)->MODER >> (PAL_PAD(pin) * 2)) & 3U;
+}
+
+// Changes only the pad's mode bits: CFGMSK keeps the other pads, and the same value in every field keeps the pull,
+// speed and alternate function of this one.
+static void set_moder(pin_t pin, uint32_t mode) {
+    ioportid_t port   = PAL_PORT(pin);
+    uint32_t   cfgmsk = port->CFGMSK;
+    port->CFGMSK      = ~(1U << PAL_PAD(pin));
+    port->MODER       = mode * 0x55555555U;
+    port->CFGMSK      = cfgmsk;
+}
+
 pin_t platform_low_power_stop(void) {
-    woken_pin = NO_PIN;
+    uint16_t alternate_mask = 0; // Armed pins switched from their alternate function, such as UART RX, to an input
+    woken_pin               = NO_PIN;
 
     chSysLock();
     for (uint8_t pad = 0; pad < EXTI_LINES; pad++) {
         if (armed_mask & (1 << pad)) {
+            if (get_moder(armed_pins[pad]) == MODER_ALTERNATE) {
+                set_moder(armed_pins[pad], MODER_INPUT);
+                alternate_mask |= 1 << pad;
+            }
             palSetLineCallbackI(armed_pins[pad], wake_callback, (void *)(uint32_t)pad);
             palEnableLineEventI(armed_pins[pad], armed_modes[pad]);
         }
@@ -180,6 +202,9 @@ pin_t platform_low_power_stop(void) {
     for (uint8_t pad = 0; pad < EXTI_LINES; pad++) {
         if (armed_mask & (1 << pad)) {
             palDisableLineEventI(armed_pins[pad]);
+            if (alternate_mask & (1 << pad)) {
+                set_moder(armed_pins[pad], MODER_ALTERNATE);
+            }
         }
     }
     chSysUnlock();

@@ -6,6 +6,7 @@
 #include "linker_module.h"
 #include "linker_smsg.h"
 #include "uart.h"
+#include "linker.h"
 
 #ifndef MD_BAUD_RATE
 #    define MD_BAUD_RATE 115200
@@ -207,6 +208,7 @@ static void md_receive_msg_task(void) {
                     md_info.version = md_rev_payload[1];
                 } break;
                 case MD_REV_CMD_HOST_STATE: {
+                    linker_receive_host_state(md_rev_payload[1] == MD_REV_CMD_HOST_STATE_RESUME);
                     md_receive_host_cb(md_rev_payload[1] == MD_REV_CMD_HOST_STATE_RESUME);
                 } break;
                 default:

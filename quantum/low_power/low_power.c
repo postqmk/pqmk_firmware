@@ -17,7 +17,15 @@
 #endif
 
 #ifndef LOW_POWER_MAX_WAKE_PINS
-#    define LOW_POWER_MAX_WAKE_PINS 4
+#    define LOW_POWER_MAX_WAKE_PINS 8
+#endif
+
+#ifndef LOW_POWER_BUSY_TIMEOUT
+#    define LOW_POWER_BUSY_TIMEOUT 500
+#endif
+
+#ifndef LOW_POWER_CHECK_TIME
+#    define LOW_POWER_CHECK_TIME 200
 #endif
 
 #ifndef LOW_POWER_WAKE_HOST_TIMEOUT
@@ -46,6 +54,8 @@ static uint32_t          wake_asked_time = 0; // When a key first asked the slee
 static bool              wake_asked      = false;
 static connection_host_t sleep_host      = CONNECTION_HOST_NONE;
 static bool              host_was_asleep = false; // The active host's computer was asleep while the keyboard slept
+static uint32_t          stop_time       = 0;     // When the keyboard decided to stop, or last woke without waking up
+static bool              checking        = false; // Running for a while after a wake-up that didn't wake the keyboard
 
 __attribute__((weak)) void low_power_enter_user(low_power_level_t level) {}
 __attribute__((weak)) void low_power_enter_kb(low_power_level_t level) {
@@ -58,7 +68,7 @@ __attribute__((weak)) void low_power_exit_kb(low_power_level_t level, low_power_
 }
 
 __attribute__((weak)) bool low_power_wake_check_user(pin_t pin) {
-    return true;
+    return false;
 }
 __attribute__((weak)) bool low_power_wake_check_kb(pin_t pin) {
     return low_power_wake_check_user(pin);
@@ -147,6 +157,19 @@ static bool stop_on_idle(connection_host_t host) {
     return deepest_level() >= LOW_POWER_STOP && LOW_POWER_STOP_TIMEOUT && !inhibitors && host != CONNECTION_HOST_USB && last_input_activity_elapsed() >= LOW_POWER_STOP_TIMEOUT;
 }
 
+// Tell the host that was active when the keyboard went to sleep about a new level.
+static void notify_host(low_power_level_t new_level) {
+    host_driver_t *driver = connection_get_host_driver(sleep_host);
+    if (driver && driver->low_power) {
+        driver->low_power(new_level);
+    }
+}
+
+static bool host_busy(void) {
+    host_driver_t *driver = connection_get_host_driver(sleep_host);
+    return driver && driver->busy && driver->busy();
+}
+
 // In LOW_POWER_SLEEP the pins are polled. Not 'LOW_POWER_WAKE_CHECK' pins: their owner is running, and can call
 // low_power_wakeup() itself.
 static bool polled(const wake_pin_t *wake_pin) {
@@ -191,11 +214,15 @@ static void enter_sleep(connection_host_t host, bool host_asleep) {
     snapshot_wake_pins();
 
     suspend_power_down_quantum();
+    notify_host(LOW_POWER_SLEEP);
     low_power_enter_kb(LOW_POWER_SLEEP);
 }
 
 static void enter_stop(low_power_level_t new_level) {
-    level = new_level;
+    level     = new_level;
+    stop_time = timer_read32();
+    checking  = false;
+    notify_host(new_level);
     low_power_enter_kb(new_level);
 }
 
@@ -203,7 +230,9 @@ static void enter_stop(low_power_level_t new_level) {
 static void leave_stop(low_power_wake_t reason) {
     low_power_level_t old_level = level;
     level                       = LOW_POWER_SLEEP;
+    checking                    = false;
     snapshot_wake_pins();
+    notify_host(LOW_POWER_SLEEP);
     low_power_exit_kb(old_level, reason);
 }
 
@@ -221,6 +250,9 @@ static void leave(low_power_wake_t reason) {
     } else {
         suspend_wakeup_init_quantum();
     }
+    // Awake for a full idle timeout, whatever woke it.
+    last_matrix_activity_trigger();
+    notify_host(LOW_POWER_ACTIVE);
     low_power_exit_kb(LOW_POWER_SLEEP, reason);
 }
 
@@ -342,7 +374,7 @@ static low_power_wake_t wake_reason(pin_t pin) {
     return level == LOW_POWER_STOP ? LOW_POWER_WAKE_MATRIX : LOW_POWER_WAKE_NONE;
 }
 
-static void stop_task(connection_host_t host) {
+static void stop_task(connection_host_t host, bool host_asleep) {
     low_power_level_t target = supported_level(requested);
     requested                = LOW_POWER_ACTIVE;
 
@@ -352,18 +384,40 @@ static void stop_task(connection_host_t host) {
         return;
     }
 
-    if (host != sleep_host) {
+    if (host != sleep_host || (host_was_asleep && !host_asleep)) {
         leave(LOW_POWER_WAKE_HOST);
         return;
     }
+    host_was_asleep |= host_asleep;
 
     if (target > level) {
         enter_stop(target);
     }
 
+    if (checking) {
+        // Keys still count while checking, except when off.
+        if (level == LOW_POWER_STOP && input_since(stop_time)) {
+            leave_stop(LOW_POWER_WAKE_MATRIX);
+            return;
+        }
+        if (timer_elapsed32(stop_time) < LOW_POWER_CHECK_TIME) {
+            return;
+        }
+        checking  = false;
+        stop_time = timer_read32();
+    }
+
+    // Let the host finish what it's doing, e.g. messages to a module.
+    if (host_busy() && timer_elapsed32(stop_time) < LOW_POWER_BUSY_TIMEOUT) {
+        return;
+    }
+
     pin_t            pin    = stop_once();
     low_power_wake_t reason = wake_reason(pin);
     if (reason == LOW_POWER_WAKE_NONE) {
+        // Keep running for a while, e.g. for a driver to read what woke the MCU, then stop again.
+        checking  = true;
+        stop_time = timer_read32();
         return;
     }
 
@@ -389,6 +443,6 @@ void low_power_task(void) {
     } else if (level == LOW_POWER_SLEEP) {
         sleep_task(host, host_asleep);
     } else {
-        stop_task(host);
+        stop_task(host, host_asleep);
     }
 }
