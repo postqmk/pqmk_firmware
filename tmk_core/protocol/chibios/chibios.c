@@ -97,6 +97,9 @@ host_driver_t chibios_driver = {
     .connect    = chibios_connect,
     .disconnect = chibios_disconnect,
 #endif
+#if defined(LOW_POWER_ENABLE)
+    .wake_host = usb_wake_host,
+#endif
 };
 
 #ifdef VIRTSER_ENABLE
@@ -196,7 +199,9 @@ void protocol_post_init(void) {
 void protocol_pre_task(void) {
     usb_event_queue_task();
 
-#if defined(USB_SUSPEND_NONBLOCKING)
+#if defined(LOW_POWER_ENABLE)
+    usb_low_power_task();
+#elif defined(USB_SUSPEND_NONBLOCKING)
     usb_suspend_task();
 #elif !defined(NO_USB_STARTUP_CHECK)
     if (USB_DRIVER.state == USB_SUSPENDED) {

@@ -50,6 +50,9 @@ typedef struct {
     void (*set_profile)(uint8_t profile);
     /* Optional. Forget the pairing of the current profile, e.g. to pair a new device. */
     void (*unpair)(void);
+
+    /* Optional. Wake the host's computer from sleep, e.g. USB remote wakeup. */
+    void (*wake_host)(void);
 } host_driver_t;
 
 void send_joystick(report_joystick_t *report);

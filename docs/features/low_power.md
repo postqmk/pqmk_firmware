@@ -1,7 +1,9 @@
 # Low Power
 
 ::: warning Proposal
-This page describes a design that isn't implemented yet. Names and behaviour may change; see [Open Questions](#open-questions).
+This page describes a design that is only partly implemented. Names and behaviour may change; see [Open Questions](#open-questions).
+
+Implemented so far: `LOW_POWER_SLEEP` on idle, on request and while the active host's computer is asleep, waking on input, the active host's computer resuming or another host becoming active; `low_power_inhibit()`/`low_power_release()`; the `wake_host` callback; `connection_host_suspended()`; the enter and exit callbacks; USB suspend on ChibiOS. Not yet: `LOW_POWER_STOP` and `LOW_POWER_OFF` (requests for them go to `LOW_POWER_SLEEP`), wake sources, the `busy` and `low_power` callbacks, slower scanning in `LOW_POWER_SLEEP`, `QK_SLEEP` and `LOW_POWER_STOP_TIMEOUT`.
 :::
 
 With `LOW_POWER_ENABLE = yes`, QMK puts the keyboard to sleep when it's idle, when the computer of the active [connection host](wireless#connection-hosts) goes to sleep, or on request, and wakes it on a key press or another wake source. It's meant for battery-powered keyboards, but works on any keyboard.
@@ -39,8 +41,8 @@ Before going a level deeper, QMK waits until no host reports being [busy](#hosts
 |Function                        |Description                                                                     |
 |--------------------------------|--------------------------------------------------------------------------------|
 |`low_power_get_level()`         |The current level                                                               |
-|`low_power_request(level)`      |Go to a level now, e.g. `LOW_POWER_OFF` when the battery is empty                |
-|`low_power_inhibit()`           |Don't go deeper than `LOW_POWER_ACTIVE` until released, e.g. while pairing       |
+|`low_power_request(level)`      |Go to a level now, e.g. `LOW_POWER_OFF` when the battery is empty; levels the platform doesn't support go to the deepest it does|
+|`low_power_inhibit()`           |Don't sleep on idle or because the computer is asleep until released, e.g. while pairing; requests still apply|
 |`low_power_release()`           |Undo one `low_power_inhibit()`                                                  |
 |`low_power_wakeup()`            |Return to `LOW_POWER_ACTIVE`, e.g. from a driver event                          |
 
@@ -50,6 +52,7 @@ The `QK_SLEEP` keycode requests `LOW_POWER_SLEEP`.
 |--------------------------|---------|----------------------------------------------------------------|
 |`LOW_POWER_SLEEP_TIMEOUT` |`300000` |Idle time in milliseconds before `LOW_POWER_SLEEP`, `0` to disable |
 |`LOW_POWER_STOP_TIMEOUT`  |`600000` |Idle time in milliseconds before `LOW_POWER_STOP`, `0` to disable   |
+|`LOW_POWER_WAKE_HOST_TIMEOUT`|`3000`|How long after a key asked the sleeping computer to wake up before the keyboard wakes anyway, in milliseconds|
 |`LOW_POWER_BUSY_TIMEOUT`  |`500`    |How long to wait for busy hosts, in milliseconds               |
 |`LOW_POWER_SLEEP_SCAN_INTERVAL`|`10`|Matrix scan interval in `LOW_POWER_SLEEP`, in milliseconds     |
 
@@ -84,7 +87,7 @@ Hosts take part through their `host_driver_t`:
 |`low_power` |No      |Called when the level changes, e.g. to put a radio into its own low power mode   |
 |`wake_host` |No      |Called on a key press while the host's computer is asleep, e.g. USB remote wakeup|
 
-A host reports its computer going to sleep and waking with `connection_host_suspended(host, suspended)`. QMK's USB driver does this itself; a wireless driver calls it when its dongle reports the computer's state. Only the active host's state matters: when it's suspended, the keyboard goes to `LOW_POWER_SLEEP`, and a key press calls its `wake_host`. When the computer resumes, or another host becomes active, the keyboard wakes up.
+A host reports its computer going to sleep and waking with `connection_host_suspended(host, suspended)`. QMK's USB driver does this itself; a wireless driver calls it when its dongle reports the computer's state. Only the active host's state matters: when it's suspended, the keyboard goes to `LOW_POWER_SLEEP`, and a key press calls its `wake_host`. When the computer resumes, or another host becomes active, the keyboard wakes up. If the host still reports the computer asleep `LOW_POWER_WAKE_HOST_TIMEOUT` after a key first asked it to wake, the keyboard wakes anyway and clears the host's suspended state: some dongles report a suspend without a matching resume, e.g. around the USB reset when the OS takes over after waking.
 
 This replaces [`USB_SUSPEND_NONBLOCKING`](wireless#usb-suspend): with `LOW_POWER_ENABLE`, USB suspend is handled without blocking.
 

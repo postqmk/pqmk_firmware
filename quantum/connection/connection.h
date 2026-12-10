@@ -177,6 +177,22 @@ void connection_prev_profile(connection_host_t host);
 void connection_unpair(connection_host_t host);
 
 /**
+ * \brief Report whether a host's computer is asleep, e.g. USB suspend, or a dongle reporting its computer's state.
+ *
+ * \param host The host.
+ * \param suspended Whether the computer is asleep.
+ */
+void connection_host_suspended(connection_host_t host, bool suspended);
+
+/**
+ * \brief Whether a host last reported its computer asleep.
+ *
+ * \param host The host.
+ * \return true if the host reported its computer asleep.
+ */
+bool connection_host_is_suspended(connection_host_t host);
+
+/**
  * \brief Keyboard hook called when a host stops being the active host, after its keys have been released.
  *
  * \param host The host that was active.

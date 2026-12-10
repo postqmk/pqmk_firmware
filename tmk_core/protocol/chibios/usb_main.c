@@ -28,7 +28,9 @@
 #include "usb_driver.h"
 #include "usb_types.h"
 
-#if defined(USB_SUSPEND_NONBLOCKING)
+#if defined(LOW_POWER_ENABLE)
+#    include "connection.h"
+#elif defined(USB_SUSPEND_NONBLOCKING)
 #    include "keyboard.h"
 #    if defined(CONNECTION_ENABLE)
 #        include "connection.h"
@@ -137,7 +139,10 @@ static inline void usb_event_suspend_handler(void) {
 }
 
 static inline void usb_event_wakeup_handler(void) {
+#if !defined(LOW_POWER_ENABLE)
+    // With low power, waking up is up to its task.
     suspend_wakeup_init();
+#endif
     usb_device_state_set_resume(USB_DRIVER.configuration != 0, USB_DRIVER.configuration);
 }
 
@@ -397,7 +402,27 @@ void stop_usb_driver(USBDriver *usbp) {
     last_suspend_state = true;
 }
 
-#if defined(USB_SUSPEND_NONBLOCKING)
+#if defined(LOW_POWER_ENABLE)
+void usb_low_power_task(void) {
+    static bool reported = false;
+
+    bool suspended = USB_DRIVER.state == USB_SUSPENDED;
+    if (suspended != reported) {
+        reported = suspended;
+        connection_host_suspended(CONNECTION_HOST_USB, suspended);
+    }
+}
+
+void usb_wake_host(void) {
+    if (USB_DRIVER.state == USB_SUSPENDED && (USB_DRIVER.status & USB_GETSTATUS_REMOTE_WAKEUP_ENABLED)) {
+        usbWakeupHost(&USB_DRIVER);
+#    if USB_SUSPEND_WAKEUP_DELAY > 0
+        // Let hubs, KVMs and monitors settle before sending reports.
+        wait_ms(USB_SUSPEND_WAKEUP_DELAY);
+#    endif
+    }
+}
+#elif defined(USB_SUSPEND_NONBLOCKING)
 /*
  * Like the USB startup check's suspend loop, but without blocking the rest of the firmware
  * (e.g. a mode switch, a wireless module or the battery): power down while USB is the active

@@ -51,6 +51,19 @@ static const connection_host_entry_t *host_at(uint8_t index) {
     return index < CORE_HOST_COUNT ? &core_hosts[index] : &kb_hosts[index - CORE_HOST_COUNT];
 }
 
+// Bit per host table index: whether the host reported its computer asleep.
+static uint32_t suspended_hosts = 0;
+STATIC_ASSERT(CORE_HOST_COUNT + CONNECTION_MAX_HOSTS <= 32, "Too many connection hosts to track their suspend state");
+
+static uint8_t host_index(connection_host_t host) {
+    for (uint8_t i = 0; i < host_count(); i++) {
+        if (host_at(i)->host == host) {
+            return i;
+        }
+    }
+    return CONNECTION_HOST_INVALID;
+}
+
 static const connection_host_entry_t *find_host(connection_host_t host) {
     for (uint8_t i = 0; i < host_count(); i++) {
         if (host_at(i)->host == host) {
@@ -224,6 +237,23 @@ void connection_prev_profile(connection_host_t host) {
         uint8_t profile = driver->get_profile();
         driver->set_profile(profile ? profile - 1 : driver->profile_count - 1);
     }
+}
+
+void connection_host_suspended(connection_host_t host, bool suspended) {
+    uint8_t index = host_index(host);
+    if (index == CONNECTION_HOST_INVALID) {
+        return;
+    }
+    if (suspended) {
+        suspended_hosts |= (uint32_t)1 << index;
+    } else {
+        suspended_hosts &= ~((uint32_t)1 << index);
+    }
+}
+
+bool connection_host_is_suspended(connection_host_t host) {
+    uint8_t index = host_index(host);
+    return index != CONNECTION_HOST_INVALID && (suspended_hosts & ((uint32_t)1 << index));
 }
 
 void connection_unpair(connection_host_t host) {

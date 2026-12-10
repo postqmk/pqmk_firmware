@@ -38,7 +38,13 @@ void restart_usb_driver(USBDriver *usbp);
 /* Stop the USB driver and drop off the bus; restart_usb_driver() brings it back */
 void stop_usb_driver(USBDriver *usbp);
 
-#if defined(USB_SUSPEND_NONBLOCKING)
+#if defined(LOW_POWER_ENABLE)
+/* Report USB suspend to the connection layer, which low power acts on */
+void usb_low_power_task(void);
+
+/* Wake the computer if it allows remote wakeup */
+void usb_wake_host(void);
+#elif defined(USB_SUSPEND_NONBLOCKING)
 /* Handle USB suspend without blocking, see USB_SUSPEND_NONBLOCKING */
 void usb_suspend_task(void);
 #endif

@@ -144,6 +144,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #ifdef OS_DETECTION_ENABLE
 #    include "os_detection.h"
 #endif
+#ifdef LOW_POWER_ENABLE
+#    include "low_power.h"
+#endif
 #ifdef LAYER_LOCK_ENABLE
 #    include "layer_lock.h"
 #endif
@@ -807,5 +810,9 @@ void keyboard_task(void) {
 
 #ifdef OS_DETECTION_ENABLE
     os_detection_task();
+#endif
+
+#ifdef LOW_POWER_ENABLE
+    low_power_task();
 #endif
 }

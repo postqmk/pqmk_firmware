@@ -928,6 +928,10 @@ ifeq ($(strip $(BLUETOOTH_ENABLE)), yes)
     endif
 endif
 
+ifeq ($(strip $(LOW_POWER_ENABLE)), yes)
+    CONNECTION_ENABLE := yes
+endif
+
 VALID_WIRELESS_DRIVER_TYPES := linker
 ifneq ($(strip $(WIRELESS_DRIVER)),)
     ifeq ($(filter $(strip $(WIRELESS_DRIVER)),$(VALID_WIRELESS_DRIVER_TYPES)),)

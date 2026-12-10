@@ -13,3 +13,17 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
+
+#include "suspend.h"
+#include "action_util.h"
+
+void suspend_power_down(void) {
+    suspend_power_down_quantum();
+}
+
+void suspend_wakeup_init(void) {
+    clear_mods();
+    clear_weak_mods();
+    clear_keys();
+    suspend_wakeup_init_quantum();
+}

@@ -41,6 +41,7 @@ GENERIC_FEATURES = \
     KEY_OVERRIDE \
     LAYER_LOCK \
     LEADER \
+    LOW_POWER \
     MAGIC \
     MOUSEKEY \
     MUSIC \
