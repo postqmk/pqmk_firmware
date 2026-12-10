@@ -12,16 +12,36 @@
 #    define LOW_POWER_SLEEP_TIMEOUT 300000
 #endif
 
+#ifndef LOW_POWER_STOP_TIMEOUT
+#    define LOW_POWER_STOP_TIMEOUT 600000
+#endif
+
+#ifndef LOW_POWER_MAX_WAKE_PINS
+#    define LOW_POWER_MAX_WAKE_PINS 4
+#endif
+
 #ifndef LOW_POWER_WAKE_HOST_TIMEOUT
 #    define LOW_POWER_WAKE_HOST_TIMEOUT 3000
 #endif
+
+void last_matrix_activity_trigger(void);
+
+typedef struct wake_pin_t {
+    pin_t            pin;
+    low_power_edge_t edge;
+    uint8_t          flags;
+    bool             state; // Last level seen while sleeping
+} wake_pin_t;
+
+static wake_pin_t wake_pins[LOW_POWER_MAX_WAKE_PINS];
+static uint8_t    wake_pin_count = 0;
+static pin_t      last_wake_pin  = NO_PIN;
 
 static low_power_level_t level           = LOW_POWER_ACTIVE;
 static low_power_level_t requested       = LOW_POWER_ACTIVE;
 static bool              wakeup_pending  = false;
 static uint8_t           inhibitors      = 0;
-static uint32_t          sleep_time      = 0; // When the keyboard went to sleep
-static uint32_t          wake_host_time  = 0; // When the computer was last asked to wake up
+static uint32_t          wake_host_time  = 0; // When the keyboard went to sleep, or last asked the computer to wake up
 static uint32_t          wake_asked_time = 0; // When a key first asked the sleeping computer to wake up
 static bool              wake_asked      = false;
 static connection_host_t sleep_host      = CONNECTION_HOST_NONE;
@@ -35,6 +55,42 @@ __attribute__((weak)) void low_power_enter_kb(low_power_level_t level) {
 __attribute__((weak)) void low_power_exit_user(low_power_level_t level, low_power_wake_t reason) {}
 __attribute__((weak)) void low_power_exit_kb(low_power_level_t level, low_power_wake_t reason) {
     low_power_exit_user(level, reason);
+}
+
+__attribute__((weak)) bool low_power_wake_check_user(pin_t pin) {
+    return true;
+}
+__attribute__((weak)) bool low_power_wake_check_kb(pin_t pin) {
+    return low_power_wake_check_user(pin);
+}
+
+// QMK's standard matrix provides these; see quantum/matrix.c.
+__attribute__((weak)) void low_power_matrix_arm(void) {}
+__attribute__((weak)) void low_power_matrix_disarm(void) {}
+
+// Platforms that can stop the MCU provide these.
+__attribute__((weak)) bool platform_low_power_stop_supported(void) {
+    return false;
+}
+__attribute__((weak)) void  platform_low_power_arm(pin_t pin, low_power_edge_t edge) {}
+__attribute__((weak)) pin_t platform_low_power_stop(void) {
+    return NO_PIN;
+}
+
+void low_power_matrix_wake_line(pin_t pin, low_power_edge_t edge) {
+    platform_low_power_arm(pin, edge);
+}
+
+bool low_power_wake_pin(pin_t pin, low_power_edge_t edge, uint8_t flags) {
+    if (pin == NO_PIN || wake_pin_count >= LOW_POWER_MAX_WAKE_PINS) {
+        return false;
+    }
+    wake_pins[wake_pin_count++] = (wake_pin_t){.pin = pin, .edge = edge, .flags = flags};
+    return true;
+}
+
+pin_t low_power_wake_pin_get(void) {
+    return last_wake_pin;
 }
 
 low_power_level_t low_power_get_level(void) {
@@ -63,7 +119,12 @@ void low_power_wakeup(void) {
 
 // The deepest level this platform supports.
 static low_power_level_t deepest_level(void) {
-    return LOW_POWER_SLEEP;
+    return platform_low_power_stop_supported() ? LOW_POWER_OFF : LOW_POWER_SLEEP;
+}
+
+static low_power_level_t supported_level(low_power_level_t wanted) {
+    low_power_level_t deepest = deepest_level();
+    return wanted > deepest ? deepest : wanted;
 }
 
 // Whether there was input after a point in time.
@@ -80,26 +141,79 @@ static bool powered_by_host(connection_host_t host) {
     return driver && (!driver->is_connected || driver->is_connected());
 }
 
-static void enter(low_power_level_t new_level, connection_host_t host, bool host_asleep) {
-    if (new_level > deepest_level()) {
-        new_level = deepest_level();
-    }
+// Whether to stop the MCU on idle. Never while USB is the active host: the keyboard is on a cable, and stopping
+// would take USB down with it.
+static bool stop_on_idle(connection_host_t host) {
+    return deepest_level() >= LOW_POWER_STOP && LOW_POWER_STOP_TIMEOUT && !inhibitors && host != CONNECTION_HOST_USB && last_input_activity_elapsed() >= LOW_POWER_STOP_TIMEOUT;
+}
 
-    level           = new_level;
-    sleep_time      = timer_read32();
-    wake_host_time  = sleep_time;
+// In LOW_POWER_SLEEP the pins are polled. Not 'LOW_POWER_WAKE_CHECK' pins: their owner is running, and can call
+// low_power_wakeup() itself.
+static bool polled(const wake_pin_t *wake_pin) {
+    return !(wake_pin->flags & LOW_POWER_WAKE_CHECK);
+}
+
+static void snapshot_wake_pins(void) {
+    for (uint8_t i = 0; i < wake_pin_count; i++) {
+        if (polled(&wake_pins[i])) {
+            wake_pins[i].state = gpio_read_pin(wake_pins[i].pin);
+        }
+    }
+}
+
+// The first polled pin that changed in the direction it wakes on, or NO_PIN.
+static pin_t changed_wake_pin(void) {
+    pin_t woken = NO_PIN;
+    for (uint8_t i = 0; i < wake_pin_count; i++) {
+        if (!polled(&wake_pins[i])) {
+            continue;
+        }
+        bool state = gpio_read_pin(wake_pins[i].pin);
+        if (state == wake_pins[i].state) {
+            continue;
+        }
+        wake_pins[i].state = state;
+
+        low_power_edge_t edge = wake_pins[i].edge;
+        if (woken == NO_PIN && (edge == LOW_POWER_EDGE_BOTH || (edge == LOW_POWER_EDGE_RISING) == state)) {
+            woken = wake_pins[i].pin;
+        }
+    }
+    return woken;
+}
+
+static void enter_sleep(connection_host_t host, bool host_asleep) {
+    level           = LOW_POWER_SLEEP;
+    wake_host_time  = timer_read32();
     sleep_host      = host;
     host_was_asleep = host_asleep;
     wake_asked      = false;
+    snapshot_wake_pins();
 
     suspend_power_down_quantum();
-    low_power_enter_kb(level);
+    low_power_enter_kb(LOW_POWER_SLEEP);
 }
 
-static void leave(low_power_wake_t reason) {
+static void enter_stop(low_power_level_t new_level) {
+    level = new_level;
+    low_power_enter_kb(new_level);
+}
+
+// From LOW_POWER_STOP or LOW_POWER_OFF back to LOW_POWER_SLEEP.
+static void leave_stop(low_power_wake_t reason) {
     low_power_level_t old_level = level;
-    level                       = LOW_POWER_ACTIVE;
-    wake_asked                  = false;
+    level                       = LOW_POWER_SLEEP;
+    snapshot_wake_pins();
+    low_power_exit_kb(old_level, reason);
+}
+
+// From any level back to LOW_POWER_ACTIVE.
+static void leave(low_power_wake_t reason) {
+    if (level >= LOW_POWER_STOP) {
+        leave_stop(reason);
+    }
+    level      = LOW_POWER_ACTIVE;
+    wake_asked = false;
 
     if (reason == LOW_POWER_WAKE_HOST) {
         // The computer slept or the host changed: forget keys it may never see released.
@@ -107,11 +221,11 @@ static void leave(low_power_wake_t reason) {
     } else {
         suspend_wakeup_init_quantum();
     }
-    low_power_exit_kb(old_level, reason);
+    low_power_exit_kb(LOW_POWER_SLEEP, reason);
 }
 
 static void active_task(connection_host_t host, bool host_asleep) {
-    low_power_level_t target = requested;
+    low_power_level_t target = supported_level(requested);
     requested                = LOW_POWER_ACTIVE;
 
     if (target == LOW_POWER_ACTIVE && !inhibitors) {
@@ -123,12 +237,16 @@ static void active_task(connection_host_t host, bool host_asleep) {
     }
 
     if (target != LOW_POWER_ACTIVE) {
-        enter(target, host, host_asleep);
+        enter_sleep(host, host_asleep);
+        if (target >= LOW_POWER_STOP) {
+            enter_stop(target);
+        }
     }
 }
 
 static void sleep_task(connection_host_t host, bool host_asleep) {
-    requested = LOW_POWER_ACTIVE;
+    low_power_level_t target = supported_level(requested);
+    requested                = LOW_POWER_ACTIVE;
 
     if (wakeup_pending) {
         wakeup_pending = false;
@@ -151,11 +269,19 @@ static void sleep_task(connection_host_t host, bool host_asleep) {
         return;
     }
 
-    if (!input_since(wake_host_time)) {
+    pin_t pin = changed_wake_pin();
+    if (pin != NO_PIN) {
+        last_wake_pin = pin;
+        leave(LOW_POWER_WAKE_PIN);
         return;
     }
 
-    if (host_asleep) {
+    if (input_since(wake_host_time)) {
+        if (!host_asleep) {
+            leave(LOW_POWER_WAKE_MATRIX);
+            return;
+        }
+
         // The keyboard wakes when the computer does.
         if (!wake_asked) {
             wake_asked      = true;
@@ -169,7 +295,88 @@ static void sleep_task(connection_host_t host, bool host_asleep) {
         return;
     }
 
-    leave(LOW_POWER_WAKE_MATRIX);
+    if (target >= LOW_POWER_STOP) {
+        enter_stop(target);
+    } else if (stop_on_idle(host)) {
+        enter_stop(LOW_POWER_STOP);
+    }
+}
+
+// Stop the MCU once, with the wake sources for the current level armed.
+static pin_t stop_once(void) {
+    if (level == LOW_POWER_STOP) {
+        low_power_matrix_arm();
+    }
+    for (uint8_t i = 0; i < wake_pin_count; i++) {
+        if (level == LOW_POWER_STOP || (wake_pins[i].flags & LOW_POWER_WAKE_OFF)) {
+            platform_low_power_arm(wake_pins[i].pin, wake_pins[i].edge);
+        }
+    }
+
+    pin_t pin = platform_low_power_stop();
+
+    if (level == LOW_POWER_STOP) {
+        low_power_matrix_disarm();
+    }
+    return pin;
+}
+
+// What a pin waking the MCU means; LOW_POWER_WAKE_NONE to stop again.
+static low_power_wake_t wake_reason(pin_t pin) {
+    if (pin == NO_PIN) {
+        return LOW_POWER_WAKE_NONE;
+    }
+    for (uint8_t i = 0; i < wake_pin_count; i++) {
+        if (wake_pins[i].pin != pin) {
+            continue;
+        }
+        if (level == LOW_POWER_OFF && !(wake_pins[i].flags & LOW_POWER_WAKE_OFF)) {
+            return LOW_POWER_WAKE_NONE;
+        }
+        if ((wake_pins[i].flags & LOW_POWER_WAKE_CHECK) && !low_power_wake_check_kb(pin)) {
+            return LOW_POWER_WAKE_NONE;
+        }
+        return LOW_POWER_WAKE_PIN;
+    }
+    // Anything else armed is the matrix.
+    return level == LOW_POWER_STOP ? LOW_POWER_WAKE_MATRIX : LOW_POWER_WAKE_NONE;
+}
+
+static void stop_task(connection_host_t host) {
+    low_power_level_t target = supported_level(requested);
+    requested                = LOW_POWER_ACTIVE;
+
+    if (wakeup_pending) {
+        wakeup_pending = false;
+        leave(LOW_POWER_WAKE_REQUEST);
+        return;
+    }
+
+    if (host != sleep_host) {
+        leave(LOW_POWER_WAKE_HOST);
+        return;
+    }
+
+    if (target > level) {
+        enter_stop(target);
+    }
+
+    pin_t            pin    = stop_once();
+    low_power_wake_t reason = wake_reason(pin);
+    if (reason == LOW_POWER_WAKE_NONE) {
+        return;
+    }
+
+    last_wake_pin = reason == LOW_POWER_WAKE_PIN ? pin : NO_PIN;
+
+    if (reason == LOW_POWER_WAKE_MATRIX) {
+        // Back to sleeping, with the key counted as input: that wakes the keyboard, or the computer if it's asleep.
+        leave_stop(reason);
+        last_matrix_activity_trigger();
+        return;
+    }
+
+    leave(reason);
 }
 
 void low_power_task(void) {
@@ -179,7 +386,9 @@ void low_power_task(void) {
     if (level == LOW_POWER_ACTIVE) {
         wakeup_pending = false;
         active_task(host, host_asleep);
-    } else {
+    } else if (level == LOW_POWER_SLEEP) {
         sleep_task(host, host_asleep);
+    } else {
+        stop_task(host);
     }
 }

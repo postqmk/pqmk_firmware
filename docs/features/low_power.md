@@ -3,7 +3,7 @@
 ::: warning Proposal
 This page describes a design that is only partly implemented. Names and behaviour may change; see [Open Questions](#open-questions).
 
-Implemented so far: `LOW_POWER_SLEEP` on idle, on request and while the active host's computer is asleep, waking on input, the active host's computer resuming or another host becoming active; `low_power_inhibit()`/`low_power_release()`; the `wake_host` callback; `connection_host_suspended()`; the enter and exit callbacks; USB suspend on ChibiOS. Not yet: `LOW_POWER_STOP` and `LOW_POWER_OFF` (requests for them go to `LOW_POWER_SLEEP`), wake sources, the `busy` and `low_power` callbacks, slower scanning in `LOW_POWER_SLEEP`, `QK_SLEEP` and `LOW_POWER_STOP_TIMEOUT`.
+Implemented so far: everything except the `busy` and `low_power` callbacks, slower scanning in `LOW_POWER_SLEEP` and `QK_SLEEP`. `LOW_POWER_STOP` and `LOW_POWER_OFF` are supported on WB32 only; elsewhere requests for them go to `LOW_POWER_SLEEP`. USB suspend is handled on ChibiOS only.
 :::
 
 With `LOW_POWER_ENABLE = yes`, QMK puts the keyboard to sleep when it's idle, when the computer of the active [connection host](wireless#connection-hosts) goes to sleep, or on request, and wakes it on a key press or another wake source. It's meant for battery-powered keyboards, but works on any keyboard.
@@ -58,7 +58,7 @@ The `QK_SLEEP` keycode requests `LOW_POWER_SLEEP`.
 
 ## Wake Sources {#wake-sources}
 
-In `LOW_POWER_STOP` and `LOW_POWER_OFF` only registered pins wake the keyboard. The matrix registers itself: QMK drives one side of the matrix and wakes on any key, based on `MATRIX_ROW_PINS`, `MATRIX_COL_PINS` and `DIODE_DIRECTION`. Keyboards with a [custom matrix](../custom_matrix) implement `low_power_matrix_arm()` instead.
+Registered pins wake the keyboard at every level. In `LOW_POWER_SLEEP`, QMK polls them; in `LOW_POWER_STOP` and `LOW_POWER_OFF`, only they and the matrix wake the MCU. The matrix registers itself: QMK drives one side of the matrix and wakes on any key, based on `MATRIX_ROW_PINS`, `MATRIX_COL_PINS` and `DIODE_DIRECTION`. Keyboards with a [custom matrix](../custom_matrix) implement `low_power_matrix_arm()` instead.
 
 Register other pins in `keyboard_post_init_kb()`:
 
@@ -73,7 +73,7 @@ void keyboard_post_init_kb(void) {
 |Flag                   |Description                                                                       |
 |-----------------------|----------------------------------------------------------------------------------|
 |`LOW_POWER_WAKE_OFF`   |Also wake from `LOW_POWER_OFF`                                                    |
-|`LOW_POWER_WAKE_CHECK` |Ask `low_power_wake_check_kb(pin)` whether to wake up; if it returns `false`, the keyboard goes straight back to sleep. For lines that aren't always a reason to wake, such as a module's UART RX|
+|`LOW_POWER_WAKE_CHECK` |Ask `low_power_wake_check_kb(pin)` whether to wake up; if it returns `false`, the keyboard goes straight back to sleep. For lines that aren't always a reason to wake, such as a module's UART RX. Not polled in `LOW_POWER_SLEEP`, where the pin's owner is running and can call `low_power_wakeup()` itself|
 
 The matrix doesn't wake the keyboard from `LOW_POWER_OFF`.
 
@@ -95,8 +95,8 @@ This replaces [`USB_SUSPEND_NONBLOCKING`](wireless#usb-suspend): with `LOW_POWER
 
 |Function                                   |Description                                                            |
 |-------------------------------------------|-----------------------------------------------------------------------|
-|`low_power_enter_kb(level)`, `_user(level)`|Called after the keyboard entered a deeper level                         |
-|`low_power_exit_kb(level, reason)`, `_user(level, reason)`|Called after the keyboard returned to `LOW_POWER_ACTIVE` from `level`; `reason` says what woke it|
+|`low_power_enter_kb(level)`, `_user(level)`|Called after the keyboard entered a deeper level; going from `LOW_POWER_ACTIVE` to `LOW_POWER_STOP` calls it for `LOW_POWER_SLEEP`, then `LOW_POWER_STOP`|
+|`low_power_exit_kb(level, reason)`, `_user(level, reason)`|Called after the keyboard left `level` for a shallower one; `reason` says what woke it|
 |`low_power_wake_check_kb(pin)`, `_user(pin)`|See `LOW_POWER_WAKE_CHECK`                                             |
 
 Use them for hardware QMK doesn't know about, such as an LED power switch:

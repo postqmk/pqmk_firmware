@@ -1,7 +1,9 @@
 // Copyright 2026 QMK
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include <map>
 #include <string>
+#include <vector>
 
 #include "keycode.h"
 #include "test_common.hpp"
@@ -27,8 +29,38 @@ void dongle_wake_host(void) {
     dongle_wakes++;
 }
 
-// Level changes, e.g. "S" entering sleep and "a:m" waking from it by the matrix.
+// Level changes: "S", "T" and "O" entering sleep, stop and off; "s:m" leaving sleep, woken by the matrix.
 std::string events;
+
+char level_code(low_power_level_t level) {
+    switch (level) {
+        case LOW_POWER_SLEEP:
+            return 'S';
+        case LOW_POWER_STOP:
+            return 'T';
+        case LOW_POWER_OFF:
+            return 'O';
+        default:
+            return '?';
+    }
+}
+
+// A platform that can stop: each stop returns the next scripted pin.
+bool               stop_supported = false;
+std::vector<pin_t> armed;      // Pins armed for the current stop
+std::vector<pin_t> last_armed; // Pins armed for the last stop
+std::vector<pin_t> wake_script;
+int                stops        = 0;
+bool               check_result = true;
+
+const pin_t MATRIX_LINE = 100;
+const pin_t PLAIN_PIN   = 200;
+const pin_t OFF_PIN     = 201;
+const pin_t CHECK_PIN   = 202;
+const pin_t RISING_PIN  = 203;
+
+// Pin levels, for polling while asleep.
+std::map<pin_t, bool> pin_levels;
 
 char wake_code(low_power_wake_t reason) {
     switch (reason) {
@@ -48,12 +80,45 @@ char wake_code(low_power_wake_t reason) {
 } // namespace
 
 extern "C" void low_power_enter_user(low_power_level_t level) {
-    events += level == LOW_POWER_SLEEP ? "S" : "?";
+    events += level_code(level);
 }
 
 extern "C" void low_power_exit_user(low_power_level_t level, low_power_wake_t reason) {
-    events += "a:";
+    events += (char)(level_code(level) - 'A' + 'a');
+    events += ':';
     events += wake_code(reason);
+}
+
+extern "C" bool gpio_read_pin(pin_t pin) {
+    return pin_levels[pin];
+}
+
+extern "C" bool low_power_wake_check_user(pin_t pin) {
+    return check_result;
+}
+
+extern "C" void low_power_matrix_arm(void) {
+    low_power_matrix_wake_line(MATRIX_LINE, LOW_POWER_EDGE_FALLING);
+}
+
+extern "C" bool platform_low_power_stop_supported(void) {
+    return stop_supported;
+}
+
+extern "C" void platform_low_power_arm(pin_t pin, low_power_edge_t edge) {
+    armed.push_back(pin);
+}
+
+extern "C" pin_t platform_low_power_stop(void) {
+    stops++;
+    last_armed = armed;
+    armed.clear();
+    if (wake_script.empty()) {
+        return NO_PIN;
+    }
+    pin_t pin = wake_script.front();
+    wake_script.erase(wake_script.begin());
+    return pin;
 }
 
 class LowPower : public TestFixture {
@@ -63,12 +128,24 @@ class LowPower : public TestFixture {
         dongle_driver.send_keyboard = dongle_send_keyboard;
         dongle_driver.wake_host     = dongle_wake_host;
         connection_register_host(CONNECTION_HOST_2P4GHZ, &dongle_driver);
+
+        low_power_wake_pin(PLAIN_PIN, LOW_POWER_EDGE_BOTH, 0);
+        low_power_wake_pin(OFF_PIN, LOW_POWER_EDGE_BOTH, LOW_POWER_WAKE_OFF);
+        low_power_wake_pin(CHECK_PIN, LOW_POWER_EDGE_FALLING, LOW_POWER_WAKE_CHECK);
+        low_power_wake_pin(RISING_PIN, LOW_POWER_EDGE_RISING, 0);
     }
 
     void SetUp() override {
         last_matrix_activity_trigger();
         dongle_wakes = 0;
         events.clear();
+        stop_supported = false;
+        armed.clear();
+        last_armed.clear();
+        wake_script.clear();
+        stops        = 0;
+        check_result = true;
+        pin_levels.clear();
     }
 
     void TearDown() override {
@@ -99,7 +176,7 @@ TEST_F(LowPower, IdleSleepsOnWirelessHost) {
     key.press();
     run_one_scan_loop();
     EXPECT_EQ(low_power_get_level(), LOW_POWER_ACTIVE);
-    EXPECT_EQ(events, "Sa:m");
+    EXPECT_EQ(events, "Ss:m");
     EXPECT_EQ(dongle_wakes, 0);
 
     key.release();
@@ -141,7 +218,7 @@ TEST_F(LowPower, SuspendedUsbSleeps) {
     connection_host_suspended(CONNECTION_HOST_USB, false);
     run_one_scan_loop();
     EXPECT_EQ(low_power_get_level(), LOW_POWER_ACTIVE);
-    EXPECT_EQ(events, "Sa:h");
+    EXPECT_EQ(events, "Ss:h");
 }
 
 TEST_F(LowPower, KeyWakesSleepingComputer) {
@@ -166,7 +243,7 @@ TEST_F(LowPower, KeyWakesSleepingComputer) {
     connection_host_suspended(CONNECTION_HOST_2P4GHZ, false);
     run_one_scan_loop();
     EXPECT_EQ(low_power_get_level(), LOW_POWER_ACTIVE);
-    EXPECT_EQ(events, "Sa:h");
+    EXPECT_EQ(events, "Ss:h");
 
     key.release();
     run_one_scan_loop();
@@ -202,7 +279,7 @@ TEST_F(LowPower, KeyWakesWhenComputerNeverReportsResuming) {
     idle_for(LOW_POWER_WAKE_HOST_TIMEOUT / 2 + 10);
     EXPECT_EQ(low_power_get_level(), LOW_POWER_ACTIVE);
     EXPECT_FALSE(connection_host_is_suspended(CONNECTION_HOST_2P4GHZ));
-    EXPECT_EQ(events, "Sa:m");
+    EXPECT_EQ(events, "Ss:m");
 
     // And it doesn't fall straight back asleep.
     run_one_scan_loop();
@@ -228,7 +305,7 @@ TEST_F(LowPower, HostChangeWakes) {
     connection_set_host_noeeprom(CONNECTION_HOST_USB);
     run_one_scan_loop();
     EXPECT_EQ(low_power_get_level(), LOW_POWER_ACTIVE);
-    EXPECT_EQ(events, "Sa:h");
+    EXPECT_EQ(events, "Ss:h");
 }
 
 TEST_F(LowPower, InhibitBlocksAutomaticSleepOnly) {
@@ -282,5 +359,219 @@ TEST_F(LowPower, WakeupRequest) {
     low_power_wakeup();
     run_one_scan_loop();
     EXPECT_EQ(low_power_get_level(), LOW_POWER_ACTIVE);
-    EXPECT_EQ(events, "Sa:r");
+    EXPECT_EQ(events, "Ss:r");
+}
+
+TEST_F(LowPower, IdleStopsAfterStopTimeout) {
+    NiceMock<TestDriver> driver;
+    stop_supported = true;
+
+    connection_set_host_noeeprom(CONNECTION_HOST_2P4GHZ);
+    idle_for(LOW_POWER_STOP_TIMEOUT - 10);
+    EXPECT_EQ(low_power_get_level(), LOW_POWER_SLEEP);
+    EXPECT_EQ(stops, 0);
+
+    idle_for(20);
+    EXPECT_EQ(low_power_get_level(), LOW_POWER_STOP);
+    EXPECT_EQ(events, "ST");
+    EXPECT_GT(stops, 0);
+
+    // The matrix and every registered pin wake it.
+    EXPECT_EQ(last_armed, (std::vector<pin_t>{MATRIX_LINE, PLAIN_PIN, OFF_PIN, CHECK_PIN, RISING_PIN}));
+}
+
+TEST_F(LowPower, KeyWakesFromStop) {
+    NiceMock<TestDriver> driver;
+    stop_supported = true;
+
+    connection_set_host_noeeprom(CONNECTION_HOST_2P4GHZ);
+    idle_for(LOW_POWER_STOP_TIMEOUT + 10);
+    ASSERT_EQ(low_power_get_level(), LOW_POWER_STOP);
+
+    wake_script = {MATRIX_LINE};
+    idle_for(2);
+    EXPECT_EQ(low_power_get_level(), LOW_POWER_ACTIVE);
+    EXPECT_EQ(events, "STt:ms:m");
+    EXPECT_EQ(low_power_wake_pin_get(), NO_PIN);
+}
+
+TEST_F(LowPower, KeyFromStopWakesSleepingComputer) {
+    NiceMock<TestDriver> driver;
+    stop_supported = true;
+
+    connection_set_host_noeeprom(CONNECTION_HOST_2P4GHZ);
+    connection_host_suspended(CONNECTION_HOST_2P4GHZ, true);
+    idle_for(LOW_POWER_STOP_TIMEOUT + 10);
+    ASSERT_EQ(low_power_get_level(), LOW_POWER_STOP);
+
+    // Back to sleeping, asking the computer to wake up.
+    wake_script = {MATRIX_LINE};
+    idle_for(2);
+    EXPECT_EQ(low_power_get_level(), LOW_POWER_SLEEP);
+    EXPECT_EQ(dongle_wakes, 1);
+    EXPECT_EQ(events, "STt:m");
+
+    connection_host_suspended(CONNECTION_HOST_2P4GHZ, false);
+    run_one_scan_loop();
+    EXPECT_EQ(low_power_get_level(), LOW_POWER_ACTIVE);
+    EXPECT_EQ(events, "STt:ms:h");
+}
+
+TEST_F(LowPower, PinWakesFromStop) {
+    NiceMock<TestDriver> driver;
+    stop_supported = true;
+
+    connection_set_host_noeeprom(CONNECTION_HOST_2P4GHZ);
+    idle_for(LOW_POWER_STOP_TIMEOUT + 10);
+    ASSERT_EQ(low_power_get_level(), LOW_POWER_STOP);
+
+    wake_script = {PLAIN_PIN};
+    run_one_scan_loop();
+    EXPECT_EQ(low_power_get_level(), LOW_POWER_ACTIVE);
+    EXPECT_EQ(events, "STt:ps:p");
+    EXPECT_EQ(low_power_wake_pin_get(), PLAIN_PIN);
+}
+
+TEST_F(LowPower, UnknownWakeStopsAgain) {
+    NiceMock<TestDriver> driver;
+    stop_supported = true;
+
+    low_power_request(LOW_POWER_STOP);
+    run_one_scan_loop();
+    ASSERT_EQ(low_power_get_level(), LOW_POWER_STOP);
+
+    idle_for(5);
+    EXPECT_EQ(low_power_get_level(), LOW_POWER_STOP);
+    EXPECT_GE(stops, 5);
+    EXPECT_EQ(events, "ST");
+}
+
+TEST_F(LowPower, CheckPinCanDecline) {
+    NiceMock<TestDriver> driver;
+    stop_supported = true;
+
+    low_power_request(LOW_POWER_STOP);
+    run_one_scan_loop();
+
+    check_result = false;
+    wake_script  = {CHECK_PIN};
+    run_one_scan_loop();
+    EXPECT_EQ(low_power_get_level(), LOW_POWER_STOP);
+
+    check_result = true;
+    wake_script  = {CHECK_PIN};
+    run_one_scan_loop();
+    EXPECT_EQ(low_power_get_level(), LOW_POWER_ACTIVE);
+    EXPECT_EQ(events, "STt:ps:p");
+}
+
+TEST_F(LowPower, OffOnlyWakesOnOffPins) {
+    NiceMock<TestDriver> driver;
+    stop_supported = true;
+
+    low_power_request(LOW_POWER_OFF);
+    run_one_scan_loop();
+    EXPECT_EQ(low_power_get_level(), LOW_POWER_OFF);
+    EXPECT_EQ(events, "SO");
+
+    // Neither the matrix nor other pins are armed, and they don't wake it.
+    wake_script = {MATRIX_LINE, PLAIN_PIN};
+    idle_for(2);
+    EXPECT_EQ(last_armed, (std::vector<pin_t>{OFF_PIN}));
+    EXPECT_EQ(low_power_get_level(), LOW_POWER_OFF);
+
+    wake_script = {OFF_PIN};
+    run_one_scan_loop();
+    EXPECT_EQ(low_power_get_level(), LOW_POWER_ACTIVE);
+    EXPECT_EQ(events, "SOo:ps:p");
+}
+
+TEST_F(LowPower, NoStopOnUsb) {
+    NiceMock<TestDriver> driver;
+    stop_supported = true;
+
+    connection_host_suspended(CONNECTION_HOST_USB, true);
+    idle_for(LOW_POWER_STOP_TIMEOUT * 2);
+    EXPECT_EQ(low_power_get_level(), LOW_POWER_SLEEP);
+    EXPECT_EQ(stops, 0);
+}
+
+TEST_F(LowPower, RequestStopWhileSleeping) {
+    NiceMock<TestDriver> driver;
+    stop_supported = true;
+
+    low_power_request(LOW_POWER_SLEEP);
+    run_one_scan_loop();
+    low_power_request(LOW_POWER_STOP);
+    run_one_scan_loop();
+    EXPECT_EQ(low_power_get_level(), LOW_POWER_STOP);
+    EXPECT_EQ(events, "ST");
+}
+
+TEST_F(LowPower, WakeupRequestFromStop) {
+    NiceMock<TestDriver> driver;
+    stop_supported = true;
+
+    low_power_request(LOW_POWER_STOP);
+    run_one_scan_loop();
+
+    low_power_wakeup();
+    run_one_scan_loop();
+    EXPECT_EQ(low_power_get_level(), LOW_POWER_ACTIVE);
+    EXPECT_EQ(events, "STt:rs:r");
+}
+
+TEST_F(LowPower, PinWakesFromSleep) {
+    NiceMock<TestDriver> driver;
+
+    low_power_request(LOW_POWER_SLEEP);
+    run_one_scan_loop();
+    ASSERT_EQ(low_power_get_level(), LOW_POWER_SLEEP);
+
+    pin_levels[PLAIN_PIN] = true;
+    run_one_scan_loop();
+    EXPECT_EQ(low_power_get_level(), LOW_POWER_ACTIVE);
+    EXPECT_EQ(events, "Ss:p");
+    EXPECT_EQ(low_power_wake_pin_get(), PLAIN_PIN);
+}
+
+TEST_F(LowPower, PinWakesFromSleepOnItsEdgeOnly) {
+    NiceMock<TestDriver> driver;
+    pin_levels[RISING_PIN] = true;
+
+    low_power_request(LOW_POWER_SLEEP);
+    run_one_scan_loop();
+
+    // Falling doesn't wake it, rising does.
+    pin_levels[RISING_PIN] = false;
+    run_one_scan_loop();
+    EXPECT_EQ(low_power_get_level(), LOW_POWER_SLEEP);
+
+    pin_levels[RISING_PIN] = true;
+    run_one_scan_loop();
+    EXPECT_EQ(low_power_get_level(), LOW_POWER_ACTIVE);
+    EXPECT_EQ(low_power_wake_pin_get(), RISING_PIN);
+}
+
+TEST_F(LowPower, CheckPinsArentPolledInSleep) {
+    NiceMock<TestDriver> driver;
+    pin_levels[CHECK_PIN] = true;
+
+    low_power_request(LOW_POWER_SLEEP);
+    run_one_scan_loop();
+
+    pin_levels[CHECK_PIN] = false;
+    idle_for(5);
+    EXPECT_EQ(low_power_get_level(), LOW_POWER_SLEEP);
+}
+
+TEST_F(LowPower, PinStateBeforeSleepDoesntWake) {
+    NiceMock<TestDriver> driver;
+
+    // A pin that changed while awake doesn't count once asleep.
+    pin_levels[PLAIN_PIN] = true;
+    low_power_request(LOW_POWER_SLEEP);
+    run_one_scan_loop();
+    idle_for(5);
+    EXPECT_EQ(low_power_get_level(), LOW_POWER_SLEEP);
 }

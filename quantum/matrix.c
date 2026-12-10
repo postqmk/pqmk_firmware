@@ -343,3 +343,52 @@ uint8_t matrix_scan(void) {
 #endif
     return (uint8_t)changed;
 }
+
+#if defined(LOW_POWER_ENABLE) && MATRIX_INPUT_PRESSED_STATE == 0
+#    if defined(DIRECT_PINS) || (((DIODE_DIRECTION == COL2ROW) || (DIODE_DIRECTION == ROW2COL)) && defined(MATRIX_ROW_PINS) && defined(MATRIX_COL_PINS))
+#        include "low_power.h"
+
+// Wake from LOW_POWER_STOP on any key: drive every output low, and wake when an input follows it.
+void low_power_matrix_arm(void) {
+#        if defined(DIRECT_PINS)
+    for (uint8_t row = 0; row < MATRIX_ROWS_PER_HAND; row++) {
+        for (uint8_t col = 0; col < MATRIX_COLS; col++) {
+            pin_t pin = direct_pins[row][col];
+            if (pin != NO_PIN) {
+                gpio_atomic_set_pin_input_high(pin);
+                low_power_matrix_wake_line(pin, LOW_POWER_EDGE_FALLING);
+            }
+        }
+    }
+#        elif (DIODE_DIRECTION == COL2ROW)
+    for (uint8_t x = 0; x < MATRIX_ROWS_PER_HAND; x++) {
+        if (row_pins[x] != NO_PIN) {
+            gpio_atomic_set_pin_output_low(row_pins[x]);
+        }
+    }
+    for (uint8_t x = 0; x < MATRIX_COLS; x++) {
+        if (col_pins[x] != NO_PIN) {
+            gpio_atomic_set_pin_input_high(col_pins[x]);
+            low_power_matrix_wake_line(col_pins[x], LOW_POWER_EDGE_FALLING);
+        }
+    }
+#        else
+    for (uint8_t x = 0; x < MATRIX_COLS; x++) {
+        if (col_pins[x] != NO_PIN) {
+            gpio_atomic_set_pin_output_low(col_pins[x]);
+        }
+    }
+    for (uint8_t x = 0; x < MATRIX_ROWS_PER_HAND; x++) {
+        if (row_pins[x] != NO_PIN) {
+            gpio_atomic_set_pin_input_high(row_pins[x]);
+            low_power_matrix_wake_line(row_pins[x], LOW_POWER_EDGE_FALLING);
+        }
+    }
+#        endif
+}
+
+void low_power_matrix_disarm(void) {
+    matrix_init_pins();
+}
+#    endif
+#endif
