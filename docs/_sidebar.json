@@ -184,6 +184,7 @@
                     { "text": "Haptic Feedback", "link": "/features/haptic_feedback" },
                     { "text": "Joystick", "link": "/features/joystick" },
                     { "text": "LED Indicators", "link": "/features/led_indicators" },
+                    { "text": "Low Power", "link": "/features/low_power" },
                     { "text": "MIDI", "link": "/features/midi" },
                     { "text": "Pointing Device", "link": "/features/pointing_device" },
                     { "text": "PS/2 Mouse", "link": "/features/ps2_mouse" },
