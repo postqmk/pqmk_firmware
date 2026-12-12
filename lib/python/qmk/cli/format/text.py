@@ -5,6 +5,7 @@ from subprocess import DEVNULL
 
 from milc import cli
 
+from qmk.constants import CLI_NAME
 from qmk.path import normpath, is_relative_to
 
 IGNORE_SUFFIXES = [
@@ -96,7 +97,7 @@ def format_text(cli):
 
     # Sanity check
     if not files:
-        cli.log.error('No changed files detected. Use "qmk format-text -a" to format all files')
+        cli.log.error('No changed files detected. Use "%s format-text -a" to format all files', CLI_NAME)
         return False
 
     return dos2unix_run(files)

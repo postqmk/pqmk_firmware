@@ -4,6 +4,7 @@ from subprocess import CalledProcessError, DEVNULL
 
 from milc import cli
 
+from qmk.constants import CLI_NAME
 from qmk.path import normpath
 
 py_file_suffixes = ('py',)
@@ -64,7 +65,7 @@ def format_python(cli):
 
     # Sanity check
     if not files:
-        cli.log.error('No changed files detected. Use "qmk format-python -a" to format all files')
+        cli.log.error('No changed files detected. Use "%s format-python -a" to format all files', CLI_NAME)
         return False
 
     return yapf_run(files)

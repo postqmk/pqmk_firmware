@@ -6,6 +6,7 @@ from subprocess import CalledProcessError, DEVNULL, Popen, PIPE
 from argcomplete.completers import FilesCompleter
 from milc import cli
 
+from qmk.constants import CLI_NAME
 from qmk.path import normpath, is_relative_to
 from qmk.c_parse import c_source_files
 
@@ -122,7 +123,7 @@ def format_c(cli):
 
     # Sanity check
     if not files:
-        cli.log.error('No changed files detected. Use "qmk format-c -a" to format all core files')
+        cli.log.error('No changed files detected. Use "%s format-c -a" to format all core files', CLI_NAME)
         return False
 
     # Run clang-format on the files we've found

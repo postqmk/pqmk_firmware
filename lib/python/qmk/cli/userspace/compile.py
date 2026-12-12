@@ -3,7 +3,7 @@
 from pathlib import Path
 from milc import cli
 
-from qmk.constants import QMK_USERSPACE, HAS_QMK_USERSPACE
+from qmk.constants import CLI_NAME, QMK_USERSPACE, HAS_QMK_USERSPACE
 from qmk.commands import build_environment
 from qmk.userspace import UserspaceDefs
 from qmk.build_targets import JsonKeymapBuildTarget
@@ -25,7 +25,7 @@ def _extra_arg_setter(target, extra_args):
 @cli.subcommand('Compiles the build targets specified in userspace `qmk.json`.')
 def userspace_compile(cli):
     if not HAS_QMK_USERSPACE:
-        cli.log.error('Could not determine QMK userspace location. Please run `qmk doctor` or `qmk userspace-doctor` to diagnose.')
+        cli.log.error('Could not determine QMK userspace location. Please run `%s doctor` or `%s userspace-doctor` to diagnose.', CLI_NAME, CLI_NAME)
         return False
 
     maybe_exit_config(should_exit=False, should_reraise=True)

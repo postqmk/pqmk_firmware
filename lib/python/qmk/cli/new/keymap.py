@@ -8,7 +8,7 @@ from pathlib import Path
 from milc import cli
 from milc.questions import question, choice
 
-from qmk.constants import HAS_QMK_USERSPACE, QMK_USERSPACE
+from qmk.constants import CLI_NAME, HAS_QMK_USERSPACE, QMK_USERSPACE
 from qmk.errors import NoSuchKeyboardError
 from qmk.path import is_keyboard, keymaps, keymap
 from qmk.git import git_get_username
@@ -54,9 +54,9 @@ def validate_keymap_name(name):
 
 def prompt_keyboard():
     prompt = """{fg_yellow}Select Keyboard{style_reset_all}
-If you're unsure you can view a full list of supported keyboards with {fg_yellow}qmk list-keyboards{style_reset_all}.
+If you're unsure you can view a full list of supported keyboards with {fg_yellow}%s list-keyboards{style_reset_all}.
 
-Keyboard Name? """
+Keyboard Name? """ % CLI_NAME
     kb_name = question(prompt)
 
     try:
@@ -145,7 +145,7 @@ def new_keymap(cli):
 
     # end message to user
     cli.log.info(f'{{fg_green}}Created a new keymap called {{fg_cyan}}{user_name}{{fg_green}} in: {{fg_cyan}}{keymap_path_new}{{fg_reset}}.')
-    cli.log.info(f"Compile a firmware with your new keymap by typing: {{fg_yellow}}qmk compile -kb {kb_name} -km {user_name}{{fg_reset}}.")
+    cli.log.info(f"Compile a firmware with your new keymap by typing: {{fg_yellow}}{CLI_NAME} compile -kb {kb_name} -km {user_name}{{fg_reset}}.")
 
     # Add to userspace compile if we have userspace available
     if HAS_QMK_USERSPACE:

@@ -38,8 +38,8 @@ $(info QMK Firmware $(QMK_VERSION))
 endif
 endif
 
-# Determine which qmk cli to use
-QMK_BIN := qmk
+# Determine which qmk cli to use: PQMK's own `pqmk` if installed, else `qmk` (e.g. in QMK's CI and Docker images)
+QMK_BIN ?= $(if $(shell command -v pqmk 2>/dev/null),pqmk,qmk)
 
 # Try to determine userspace from qmk config, if set. Handle direct query on qmk_cli>=1.1.7
 # falling back to legacy method of only supporting user.overlay_dir config
@@ -181,10 +181,10 @@ define PARSE_RULE
         $$(info | Examples:)
         $$(info |     keyboards/dz60, keyboards/dz60/keymaps/default)
         $$(info |       -> make dz60:default)
-        $$(info |       -> qmk compile -kb dz60 -km default)
+        $$(info |       -> $(QMK_BIN) compile -kb dz60 -km default)
         $$(info |     keyboards/planck/rev6, keyboards/planck/keymaps/default)
         $$(info |       -> make planck/rev6:default:flash)
-        $$(info |       -> qmk flash -kb planck/rev6 -km default)
+        $$(info |       -> $(QMK_BIN) flash -kb planck/rev6 -km default)
         $$(info |)
     endif
 endef

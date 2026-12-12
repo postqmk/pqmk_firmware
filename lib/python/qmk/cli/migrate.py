@@ -6,6 +6,7 @@ from dotty_dict import dotty
 
 from milc import cli
 
+from qmk.constants import CLI_NAME
 from qmk.keyboard import keyboard_completer, keyboard_folder
 from qmk.info import info_json, find_info_json
 from qmk.json_encoders import InfoJSONEncoder
@@ -81,4 +82,4 @@ def migrate(cli):
     target_info.write_text(json.dumps(info_data.to_dict(), cls=InfoJSONEncoder, sort_keys=True))
 
     cli.log.info(f'{{fg_green}}Migration of keyboard {{fg_cyan}}{cli.args.keyboard}{{fg_green}} complete!{{fg_reset}}')
-    cli.log.info(f"Verify build with {{fg_yellow}}qmk compile -kb {cli.args.keyboard} -km default{{fg_reset}}.")
+    cli.log.info(f"Verify build with {{fg_yellow}}{CLI_NAME} compile -kb {cli.args.keyboard} -km default{{fg_reset}}.")

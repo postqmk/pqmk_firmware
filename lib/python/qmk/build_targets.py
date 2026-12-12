@@ -6,7 +6,7 @@ from typing import Dict, List, Union
 from pathlib import Path
 from dotty_dict import dotty, Dotty
 from milc import cli
-from qmk.constants import QMK_FIRMWARE, INTERMEDIATE_OUTPUT_PREFIX, HAS_QMK_USERSPACE, QMK_USERSPACE
+from qmk.constants import CLI_NAME, QMK_FIRMWARE, INTERMEDIATE_OUTPUT_PREFIX, HAS_QMK_USERSPACE, QMK_USERSPACE
 from qmk.commands import find_make, get_make_parallel_args, parse_configurator_json
 from qmk.keyboard import keyboard_folder
 from qmk.info import keymap_json
@@ -130,7 +130,7 @@ class BuildTarget:
             f'VERBOSE={verbose}',
             f'COLOR={color}',
             'SILENT=false',
-            'QMK_BIN="qmk"',
+            f'QMK_BIN="{CLI_NAME}"',
         ])
 
         vars = self._all_vars(**env_vars)

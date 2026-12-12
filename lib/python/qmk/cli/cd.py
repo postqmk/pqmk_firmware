@@ -6,6 +6,7 @@ import subprocess
 
 from milc import cli
 
+from qmk.constants import CLI_NAME
 from qmk.path import under_qmk_firmware
 
 
@@ -14,7 +15,7 @@ def cd(cli):
     """Go to QMK Home
     """
     if not sys.stdout.isatty():
-        cli.log.error("This command is for interactive usage only. For non-interactive usage, 'cd $(qmk env QMK_HOME)' is more robust.")
+        cli.log.error("This command is for interactive usage only. For non-interactive usage, 'cd $(%s env QMK_HOME)' is more robust.", CLI_NAME)
         sys.exit(1)
 
     if not under_qmk_firmware():

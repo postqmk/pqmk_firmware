@@ -26,18 +26,23 @@ Everything else is QMK: the features, keyboards, keymaps and tools all work as t
 
 ## Getting started
 
-Set up the [QMK CLI](https://docs.qmk.fm/newbs_getting_started) as usual, then point it at PQMK:
+PQMK has its own command, `pqmk`, from the [PQMK CLI](https://github.com/postqmk/pqmk_cli), a fork of the QMK CLI. It takes the same subcommands as `qmk`, but keeps its own settings (`~/.config/pqmk/pqmk.ini`, `PQMK_HOME`, `PQMK_USERSPACE`), so it can be installed next to an existing QMK setup without either affecting the other. Both share QMK's toolchains, so set those up first as in [QMK's guide](https://docs.qmk.fm/newbs_getting_started).
+
+The PQMK CLI isn't on PyPI yet; install it from a checkout, for example with pipx (add `--system-site-packages` if QMK's Python requirements are already installed system-wide):
 
 ```sh
-qmk setup -b main postqmk/pqmk_firmware
+pipx install /path/to/pqmk_cli
+pqmk setup
 ```
 
 Building and flashing work as in QMK, for example:
 
 ```sh
-qmk compile -kb royal_kludge/r87pro_tri_mode -km via
-qmk flash -kb royal_kludge/r87pro_tri_mode -km via
+pqmk compile -kb royal_kludge/r87pro_tri_mode -km via
+pqmk flash -kb royal_kludge/r87pro_tri_mode -km via
 ```
+
+`make` uses `pqmk` when it's installed, and falls back to `qmk` otherwise.
 
 If you already have a QMK checkout, you can add PQMK as a remote instead:
 
@@ -51,7 +56,7 @@ git switch -c pqmk-main pqmk/main
 
 - **`main` is regularly merged with QMK's `develop` branch,** so new keyboards, features and fixes from QMK arrive here too. It is never rebased, so clones and open pull requests stay valid.
 - **Changes that could go upstream** are developed as branches on QMK's `develop` and offered to QMK when there's interest. PQMK carries them in the meantime.
-- **QMK's names are kept:** the `qmk` CLI, keycodes and configuration options are unchanged, so keymaps and userspace code work in both.
+- **QMK's names are kept:** keycodes, configuration options and the CLI's subcommands are unchanged, so keymaps and userspace code work in both. Only the command itself is called `pqmk`, so it doesn't clash with an installed `qmk`.
 
 ## Contributing
 

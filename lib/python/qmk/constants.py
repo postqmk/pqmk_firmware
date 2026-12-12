@@ -1,5 +1,7 @@
 """Information that should be available to the python library.
 """
+import shutil
+import sys
 from os import environ
 from datetime import date
 from pathlib import Path
@@ -17,6 +19,11 @@ HAS_QMK_USERSPACE = True if QMK_USERSPACE is not None else False
 
 # Upstream repo url
 QMK_FIRMWARE_UPSTREAM = 'qmk/qmk_firmware'
+
+# The name of the command running us: `pqmk`, or `qmk` when the QMK CLI is used on this tree. Used in messages and
+# to make `make` call back into the same command (and so the same config).
+_ARGV_NAME = Path(sys.argv[0]).stem if sys.argv and sys.argv[0] else ''
+CLI_NAME = _ARGV_NAME if _ARGV_NAME in ('pqmk', 'qmk') else ('pqmk' if shutil.which('pqmk') else 'qmk')
 
 # This is the number of directories under `qmk_firmware/keyboards` that will be traversed. This is currently a limitation of our make system.
 MAX_KEYBOARD_SUBFOLDERS = 5

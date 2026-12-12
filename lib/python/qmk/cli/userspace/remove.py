@@ -4,7 +4,7 @@ from pathlib import Path
 from milc import cli
 
 from qmk.commands import parse_env_vars
-from qmk.constants import QMK_USERSPACE, HAS_QMK_USERSPACE
+from qmk.constants import CLI_NAME, QMK_USERSPACE, HAS_QMK_USERSPACE
 from qmk.keyboard import keyboard_completer, keyboard_folder_or_all
 from qmk.keymap import keymap_completer
 from qmk.userspace import UserspaceDefs
@@ -17,7 +17,7 @@ from qmk.userspace import UserspaceDefs
 @cli.subcommand('Removes a build target from userspace `qmk.json`.')
 def userspace_remove(cli):
     if not HAS_QMK_USERSPACE:
-        cli.log.error('Could not determine QMK userspace location. Please run `qmk doctor` or `qmk userspace-doctor` to diagnose.')
+        cli.log.error('Could not determine QMK userspace location. Please run `%s doctor` or `%s userspace-doctor` to diagnose.', CLI_NAME, CLI_NAME)
         return False
 
     build_env = None if len(cli.args.env) == 0 else parse_env_vars(cli.args.env)

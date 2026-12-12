@@ -4,7 +4,7 @@ from pathlib import Path
 from dotty_dict import Dotty
 from milc import cli
 
-from qmk.constants import QMK_USERSPACE, HAS_QMK_USERSPACE
+from qmk.constants import CLI_NAME, QMK_USERSPACE, HAS_QMK_USERSPACE
 from qmk.userspace import UserspaceDefs
 from qmk.build_targets import BuildTarget
 from qmk.keyboard import is_all_keyboards, keyboard_folder
@@ -21,7 +21,7 @@ def _extra_arg_setter(target, extra_args):
 @cli.subcommand('Lists the build targets specified in userspace `qmk.json`.')
 def userspace_list(cli):
     if not HAS_QMK_USERSPACE:
-        cli.log.error('Could not determine QMK userspace location. Please run `qmk doctor` or `qmk userspace-doctor` to diagnose.')
+        cli.log.error('Could not determine QMK userspace location. Please run `%s doctor` or `%s userspace-doctor` to diagnose.', CLI_NAME, CLI_NAME)
         return False
 
     maybe_exit_config(should_exit=False, should_reraise=True)

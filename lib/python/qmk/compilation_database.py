@@ -13,7 +13,7 @@ from typing import Dict, Iterator, List
 from milc import cli
 
 from qmk.commands import find_make
-from qmk.constants import QMK_FIRMWARE
+from qmk.constants import CLI_NAME, QMK_FIRMWARE
 
 
 @lru_cache(maxsize=10)
@@ -111,7 +111,7 @@ def write_compilation_database(keyboard: str = None, keymap: str = None, output_
 
     if not command:
         cli.log.error('You must supply both `--keyboard` and `--keymap`, or be in a directory for a keyboard or keymap.')
-        cli.echo('usage: qmk generate-compilation-database [-kb KEYBOARD] [-km KEYMAP]')
+        cli.echo(f'usage: {CLI_NAME} generate-compilation-database [-kb KEYBOARD] [-km KEYMAP]')
         return False
 
     # remove any environment variable overrides which could trip us up

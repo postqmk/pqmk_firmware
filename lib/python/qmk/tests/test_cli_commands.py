@@ -5,11 +5,13 @@ from subprocess import DEVNULL
 
 from milc import cli
 
+from qmk.constants import CLI_NAME
+
 is_windows = 'windows' in platform.platform().lower()
 
 
 def check_subcommand(command, *args):
-    cmd = ['qmk', command, *args]
+    cmd = [CLI_NAME, command, *args]
     result = cli.run(cmd, stdin=DEVNULL, combined_output=True)
     return result
 
@@ -18,7 +20,7 @@ def check_subcommand_stdin(file_to_read, command, *args):
     """Pipe content of a file to a command and return output.
     """
     with open(file_to_read, encoding='utf-8') as my_file:
-        cmd = ['qmk', command, *args]
+        cmd = [CLI_NAME, command, *args]
         result = cli.run(cmd, stdin=my_file, combined_output=True)
     return result
 

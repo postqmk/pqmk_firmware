@@ -274,7 +274,7 @@ if not safe_command:
             _run_cmd(sys.argv[0], 'config', 'user.developer=None')
         else:
             _eprint(msg_install % (str(Path('requirements-dev.txt').resolve()),))
-            _eprint('You can also turn off developer mode: qmk config user.developer=None')
+            _eprint(f'You can also turn off developer mode: {Path(sys.argv[0]).stem} config user.developer=None')
             exit(1)
 
 # Import our subcommands

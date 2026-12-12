@@ -1,5 +1,6 @@
 from milc import cli
 
+from qmk.constants import CLI_NAME
 from qmk.importers import import_keymap as _import_keymap
 from qmk.path import FileType
 from qmk.json_schema import json_load
@@ -20,4 +21,4 @@ def import_keymap(cli):
     cli.log.info(f'{{fg_green}}Imported a new keymap named {{fg_cyan}}{km_name}{{fg_green}}.{{fg_reset}}')
     cli.log.info(f'To start working on things, `cd` into {{fg_cyan}}keyboards/{kb_name}/keymaps/{km_name}{{fg_reset}},')
     cli.log.info('or open the directory in your preferred text editor.')
-    cli.log.info(f"And build with {{fg_yellow}}qmk compile -kb {kb_name} -km {km_name}{{fg_reset}}.")
+    cli.log.info(f"And build with {{fg_yellow}}{CLI_NAME} compile -kb {kb_name} -km {km_name}{{fg_reset}}.")

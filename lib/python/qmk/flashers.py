@@ -6,6 +6,8 @@ import signal
 
 import usb.core
 
+from qmk.constants import CLI_NAME
+
 from qmk.constants import BOOTLOADER_VIDS_PIDS
 from milc import cli
 
@@ -224,7 +226,7 @@ def flasher(mcu, file):
         _flash_bootloadhid(file)
     elif bl == 'caterina':
         if _flash_caterina(details, file):
-            return (True, "The Caterina bootloader was found but is not writable. Check 'qmk doctor' output for advice.")
+            return (True, f"The Caterina bootloader was found but is not writable. Check '{CLI_NAME} doctor' output for advice.")
     elif bl == 'hid-bootloader':
         if mcu:
             if _flash_hid_bootloader(mcu, details, file):
