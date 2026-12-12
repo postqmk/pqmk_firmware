@@ -1,9 +1,8 @@
 RGBLIGHT_DRIVER = custom
 RGB_MATRIX_CUSTOM_KB = yes
 WIRELESS_DRIVER = linker
+LOW_POWER_ENABLE = yes
 
 SRC += \
     side_light.c \
-    rgb_record.c \
-    power/lowpower.c \
-    power/lpwr_wb32.c
+    rgb_record.c

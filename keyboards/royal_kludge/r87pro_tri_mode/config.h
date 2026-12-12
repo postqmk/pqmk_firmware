@@ -15,9 +15,10 @@
 #define MODE_SWITCH_BT_PIN C14
 #define MODE_SWITCH_2G4_PIN C15
 
+/* Low power: sleep, then stop the MCU, after 5 minutes without input (not while USB is the active host) */
+#define LOW_POWER_STOP_TIMEOUT 300000
+
 /* Wireless module */
-// Keep running while USB is suspended, e.g. to notice the mode switch.
-#define USB_SUSPEND_NONBLOCKING
 // Drop off the USB bus in the wireless modes.
 #define USB_STOP_WHEN_INACTIVE
 #define UART_DRIVER SD3

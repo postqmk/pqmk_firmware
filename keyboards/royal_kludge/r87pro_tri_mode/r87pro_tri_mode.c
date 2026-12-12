@@ -9,7 +9,7 @@
 #include "rgb_record.h"
 #include "side_light.h"
 #include "linker.h"
-#include "power/lowpower.h"
+#include "low_power.h"
 
 // Default layers of the default keymap: Windows base on 0, macOS base on 2.
 #define MAC_BASE_LAYER 2
@@ -263,7 +263,7 @@ static void process_device_key(connection_host_t host, int8_t profile, keyrecord
 
 // Give up reconnecting after a while and go to sleep.
 static void reconnect_timeout_task(void) {
-    if (!linker_is_active() || *md_getp_state() != MD_STATE_DISCONNECTED || lpwr_get_state() != LPWR_NORMAL) {
+    if (!linker_is_active() || *md_getp_state() != MD_STATE_DISCONNECTED || low_power_get_level() != LOW_POWER_ACTIVE) {
         disconnected_since = 0;
         return;
     }
@@ -273,7 +273,7 @@ static void reconnect_timeout_task(void) {
     } else if (timer_elapsed32(disconnected_since) >= RECONNECT_TIMEOUT) {
         disconnected_since = 0;
         md_send_devctrl(MD_SND_CMD_DEVCTRL_USB); // stop the radio
-        lpwr_set_timeout_manual(true);
+        low_power_request(LOW_POWER_STOP);
     }
 }
 
@@ -406,7 +406,9 @@ static void battery_shutdown_task(void) {
     } else if (timer_elapsed32(empty_since) > BATTERY_SHUTDOWN_DELAY) {
         empty_since   = 0;
         battery_empty = true;
-        lpwr_set_timeout_manual(true);
+        // Stop the radio, then switch off until the cable is plugged in. The message is sent before the MCU stops.
+        md_send_devctrl(MD_SND_CMD_DEVCTRL_USB);
+        low_power_request(LOW_POWER_OFF);
     }
 }
 
@@ -444,7 +446,7 @@ static void battery_level_render(void) {
 /* Lock indicators */
 
 static void lock_led_task(void) {
-    if (suspended || lpwr_get_state() != LPWR_NORMAL) {
+    if (suspended) {
         return;
     }
 
@@ -706,82 +708,28 @@ void suspend_wakeup_init_kb(void) {
     suspend_wakeup_init_user();
 }
 
-// Only sleep in wireless mode.
-bool lpwr_is_allow_timeout_hook(void) {
-    return linker_is_active();
+/* Low power */
+
+void low_power_enter_kb(low_power_level_t level) {
+    if (level >= LOW_POWER_STOP) {
+        // Sleeping already switched the LED power off.
+        gpio_write_pin_low(LED_BOOST_EN_PIN);
+        gpio_write_pin_low(LED_CAPS_LOCK_PIN);
+        gpio_write_pin_low(WIN_LOCK_LED_PIN);
+    }
+    low_power_enter_user(level);
 }
 
-void lpwr_exti_init_hook(void) {
-    // Also wake up on the mode switch and on plugging in the cable.
-    gpio_set_pin_input_high(MODE_SWITCH_BT_PIN);
-    waitInputPinDelay();
-    palEnableLineEvent(MODE_SWITCH_BT_PIN, PAL_EVENT_MODE_BOTH_EDGES);
-
-    gpio_set_pin_input_high(MODE_SWITCH_2G4_PIN);
-    waitInputPinDelay();
-    palEnableLineEvent(MODE_SWITCH_2G4_PIN, PAL_EVENT_MODE_BOTH_EDGES);
-
-    if (battery_empty) {
-        // Keys must not wake us: drive the columns high so rows never go low.
-        static const pin_t col_pins[MATRIX_COLS] = MATRIX_COL_PINS;
-        for (uint8_t i = 0; i < ARRAY_SIZE(col_pins); i++) {
-            gpio_set_pin_output(col_pins[i]);
-            gpio_write_pin_high(col_pins[i]);
-        }
+void low_power_exit_kb(low_power_level_t level, low_power_wake_t reason) {
+    if (level >= LOW_POWER_STOP) {
+        gpio_write_pin(LED_BOOST_EN_PIN, !gpio_read_pin(CHARGER_CABLE_PIN));
+        // The enter hook switched the Caps Lock LED off; led_task only acts on changes.
+        led_set(host_keyboard_leds());
     }
-
-    gpio_set_pin_input(CHARGER_CABLE_PIN);
-    waitInputPinDelay();
-    palEnableLineEvent(CHARGER_CABLE_PIN, PAL_EVENT_MODE_RISING_EDGE);
-}
-
-void palcallback_cb(uint8_t line) {
-    if (line == PAL_PAD(CHARGER_CABLE_PIN)) {
-        lpwr_set_sleep_wakeupcd(LPWR_WAKEUP_CABLE);
-    } else if (line == PAL_PAD(MODE_SWITCH_BT_PIN) || line == PAL_PAD(MODE_SWITCH_2G4_PIN)) {
-        lpwr_set_sleep_wakeupcd(LPWR_WAKEUP_SWITCH);
+    if (level == LOW_POWER_OFF) {
+        battery_empty = false;
     }
-}
-
-void lpwr_stop_hook_pre(void) {
-    gpio_write_pin_low(LED_POWER_EN_PIN);
-    gpio_write_pin_low(LED_BOOST_EN_PIN);
-    gpio_write_pin_low(LED_CAPS_LOCK_PIN);
-    gpio_write_pin_low(WIN_LOCK_LED_PIN);
-
-    if (battery_empty) {
-        // Turn the radio off before stopping.
-        md_send_devctrl(MD_SND_CMD_DEVCTRL_USB);
-        uint32_t start = timer_read32();
-        while (smsg_is_busy() && timer_elapsed32(start) < 200) {
-            md_main_task();
-        }
-        lpwr_set_sleep_wakeupcd(LPWR_WAKEUP_UART);
-    }
-}
-
-void lpwr_stop_hook_post(void) {
-    if (!battery_empty) {
-        return;
-    }
-
-    switch (lpwr_get_sleep_wakeupcd()) {
-        case LPWR_WAKEUP_USB:
-        case LPWR_WAKEUP_CABLE:
-            battery_empty = false;
-            lpwr_set_state(LPWR_WAKEUP);
-            break;
-        default:
-            lpwr_set_state(LPWR_STOP);
-            break;
-    }
-}
-
-void lpwr_wakeup_hook(void) {
-    gpio_write_pin_high(LED_POWER_EN_PIN);
-    gpio_write_pin_high(LED_BOOST_EN_PIN);
-    // The stop hook switched the Caps Lock LED off; led_task only acts on changes.
-    led_set(host_keyboard_leds());
+    low_power_exit_user(level, reason);
 }
 
 /* Battery: the module measures it */
@@ -819,11 +767,15 @@ void keyboard_post_init_kb(void) {
     connection_set_host_noeeprom(mode_switch_host(mode_switch_read()));
     defer_exec(100, wireless_boot, NULL);
 
+    // The mode switch wakes the keyboard; when it's off because the battery is empty, only plugging in the cable does.
+    low_power_wake_pin(MODE_SWITCH_BT_PIN, LOW_POWER_EDGE_BOTH, 0);
+    low_power_wake_pin(MODE_SWITCH_2G4_PIN, LOW_POWER_EDGE_BOTH, 0);
+    low_power_wake_pin(CHARGER_CABLE_PIN, LOW_POWER_EDGE_RISING, LOW_POWER_WAKE_OFF);
+
     keyboard_post_init_user();
 }
 
 void housekeeping_task_kb(void) {
-    lpwr_task();
     linker_task();
     if (wireless_started) {
         mode_switch_task();
