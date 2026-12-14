@@ -170,6 +170,7 @@
                         "items": [
                             { "text": "Backlight", "link": "/features/backlight" },
                             { "text": "LED Matrix", "link": "/features/led_matrix" },
+                            { "text": "SuperLumi", "link": "/features/superlumi" },
                             { "text": "RGB Lighting", "link": "/features/rgblight" },
                             { "text": "RGB Matrix", "link": "/features/rgb_matrix" }
                         ]

@@ -8,6 +8,8 @@ PQMK is an independent project. It is not affiliated with or endorsed by the QMK
 
 ## What PQMK adds
 
+**SuperLumi lighting scripts.** Write your own RGB matrix effects as small scripts and upload them to a running keyboard over raw HID, without reflashing; on keyboards with storage for it, `--save` keeps one across restarts. SuperLumi extends [LumiScript](https://github.com/YarmanKB/lumiscript): most LumiScript scripts run as they are (only names that SuperLumi made keywords need changing), and SuperLumi adds loops, locals, arrays sized to the keyboard, and keyboard inputs such as recent key hits and the key matrix. The keyboard checks each script, runs it only once you confirm the upload with a key press on the keyboard, and runs it in short slices so it never holds up typing. Every core QMK RGB matrix effect comes as a SuperLumi script, as a starting point for your own. See [the SuperLumi documentation](docs/features/superlumi.md).
+
 **Connection hosts.** QMK's fixed USB / Bluetooth / 2.4 GHz split becomes a table of hosts, and keyboards can register their own. Building on that:
 - hosts can have `connect`/`disconnect` and `is_connected` callbacks;
 - the Bluetooth profile keycodes are implemented, for drivers that support profiles;
