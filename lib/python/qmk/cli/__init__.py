@@ -97,6 +97,7 @@ subcommands = [
     'qmk.cli.json2c',
     'qmk.cli.license_check',
     'qmk.cli.lint',
+    'qmk.cli.superlumi.compile',
     'qmk.cli.kle2json',
     'qmk.cli.list.keyboards',
     'qmk.cli.list.keymaps',
