@@ -308,14 +308,17 @@ static void rgb_task_timers(void) {
 
     // Update double buffer last hit timers
 #ifdef RGB_MATRIX_KEYREACTIVE_ENABLED
-    uint8_t count = last_hit_buffer.count;
-    for (uint8_t i = 0; i < count; ++i) {
-        if (UINT16_MAX - deltaTime < last_hit_buffer.tick[i]) {
-            last_hit_buffer.count--;
-            continue;
-        }
-        last_hit_buffer.tick[i] += deltaTime;
+    // Hits older than the tracker can count are forgotten; the rest move up, in order, so the count covers them
+    uint8_t kept = 0;
+    for (uint8_t i = 0; i < last_hit_buffer.count; ++i) {
+        if (deltaTime > UINT16_MAX - last_hit_buffer.tick[i]) continue;
+        last_hit_buffer.x[kept]     = last_hit_buffer.x[i];
+        last_hit_buffer.y[kept]     = last_hit_buffer.y[i];
+        last_hit_buffer.index[kept] = last_hit_buffer.index[i];
+        last_hit_buffer.tick[kept]  = last_hit_buffer.tick[i] + deltaTime;
+        kept++;
     }
+    last_hit_buffer.count = kept;
 #endif // RGB_MATRIX_KEYREACTIVE_ENABLED
 }
 
