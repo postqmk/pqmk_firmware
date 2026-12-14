@@ -1,0 +1,14 @@
+// Like QMK's CYCLE_ALL RGB matrix effect: The whole keyboard cycles through the hues.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+type animation
+
+global var time = 0
+
+update {
+    time = (time + dt / 256 * (floor(speed * 32) + 1)) % 256
+}
+
+render {
+    color hsv(time * 1.40625, sat, 100)
+}

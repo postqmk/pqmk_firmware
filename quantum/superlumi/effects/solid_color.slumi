@@ -1,0 +1,8 @@
+// Like QMK's SOLID_COLOR RGB matrix effect: The whole keyboard in the chosen colour.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+type animation
+
+render {
+    color hsv(hue, sat, 100)
+}

@@ -1,0 +1,15 @@
+// Like QMK's CYCLE_OUT_IN RGB matrix effect: Rainbow rings that move in towards the centre.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+type animation
+
+global var time = 0
+
+update {
+    time = (time + dt / 256 * floor(speed * 64)) % 256
+}
+
+render {
+    let d = dist(x, y, center_x, center_y) * 2.24
+    color hsv((d * 1.5 + time) * 1.40625, sat, 100)
+}

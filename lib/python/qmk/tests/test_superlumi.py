@@ -1,4 +1,4 @@
-"""Tests for SuperLumi: the VM (through the host harness) and uploading.
+"""Tests for SuperLumi: the VM (through the host harness), the effect library, the chomper and uploading.
 
 The language itself is tested in test_superlumi_language.py.
 """
@@ -704,6 +704,14 @@ def test_light_frames_are_drawn_at_once(tmp_path):
     assert leds(out[3])[led] == 'ff0000'
 
 
+@pytest.mark.parametrize('effect', ['SOLID_REACTIVE_MULTINEXUS', 'TYPING_HEATMAP', 'DIGITAL_RAIN', 'PIXEL_FRACTAL', 'CYCLE_LEFT_RIGHT'])
+def test_slices_dont_change_frames(effect, tmp_path):
+    # Paused and resumed after every few instructions, wherever that falls, a script draws exactly the same frames
+    image = effect_image(effect)
+    whole = similar_effect(effect, image, frames=60, tmp_dir=tmp_path, slice_ops=10**9)
+    assert similar_effect(effect, image, frames=60, tmp_dir=tmp_path, slice_ops=37) == whole
+
+
 def test_dt_restarts_when_the_effect_is_selected_again(tmp_path):
     # Time spent on another effect doesn't count: the first frame after init sees dt 0
     source = 'type animation\nglobal var total = 0\nupdate {\n total += dt\n}\nrender {\n color 0\n}\n'
@@ -1009,6 +1017,15 @@ def test_key_down(tmp_path):
     assert [int(line.split()[1]) for line in out if line.startswith('value')] == [0, 1, 0, 0, 0]
 
 
+@pytest.mark.parametrize('effect, step', [('band_val', 64), ('cycle_spiral', 127), ('raindrops', 255)])
+def test_effect_timers_at_top_speed_after_a_long_frame(effect, step, tmp_path):
+    # At speed 255, after 600 ms (frames can be up to a second apart), the timers move dt * step / 256 without
+    # overflowing on the way
+    image = compile_source((QMK_FIRMWARE / f'quantum/superlumi/effects/{effect}.slumi').read_text())
+    out = run(image, 'speed 255', 'frame', 'tick 600', 'frame', 'global 0', tmp_path=tmp_path)
+    assert int(out[-1].split()[1]) == round(600 * step / 256 % (1280 if effect == 'raindrops' else 256) * ONE)
+
+
 def test_new_hits(tmp_path):
     # The presses since the script's last frame, also those the RGB matrix took while the script's frame went on
     image = compile_source('type animation\nglobal var seen = 0\nupdate {\n seen = new_hits\n}\nrender {\n color 0\n}\n')
@@ -1047,12 +1064,221 @@ def test_reject_version_1(tmp_path):
     assert load_result(bytes(data), tmp_path) == ERR['magic']
 
 
+# The effect library: every core effect has a SuperLumi script that looks like it
+
+from qmk.tests.superlumi_harness import builtin_effects, similar_effect  # noqa: E402
+
+EFFECTS_DIR = QMK_FIRMWARE / 'quantum/superlumi/effects'
+
+# Effects drawn from random numbers: the script can't draw the same keys as the C effect, so these only have to run
+RANDOM_EFFECTS = {'STARLIGHT', 'STARLIGHT_SMOOTH', 'STARLIGHT_DUAL_HUE', 'STARLIGHT_DUAL_SAT', 'RAINDROPS', 'JELLYBEAN_RAINDROPS', 'PIXEL_RAIN', 'PIXEL_FLOW', 'PIXEL_FRACTAL', 'DIGITAL_RAIN'}
+# The harness's last scenario lowers the brightness; a few C effects shape their pattern from it, where a script leaves
+# brightness to the keyboard, so only the full brightness scenarios are compared
+FULL_BRIGHTNESS = 5
+
+
+def effect_image(effect):
+    path = EFFECTS_DIR / f'{effect.lower()}.slumi'
+    data = compile_source(path.read_text(), str(path)).to_bytes()
+    assert len(data) <= bytecode.MAX_IMAGE
+    return data
+
+
+def test_digital_rain_colours_match_qmks(tmp_path):
+    # Its random drops can't be compared frame by frame, but its colours can: QMK's effect writes them without the
+    # brightness curve, from each key's level, and so does the script (rgb_raw()). Every level is drawn with the
+    # script's own render section, at full brightness and dimmed; the script's levels run to 255 at any brightness,
+    # QMK's to the brightness
+    from pathlib import Path
+    script = Path('quantum/superlumi/effects/digital_rain.slumi').read_text()
+    source = 'type animation\nglobal var lv = 0\nkey var level = 0\nupdate {\n level[0] = lv\n lv += 1\n}\n' + script[script.index('render {'):]
+    for v, slack in ((255, 1), (127, 2)):
+        out = run(compile_source(source), f'hsv 0 255 {v}', *['frame', 'dump'] * 256, tmp_path=tmp_path)
+        drawn = [leds(out[2 + 2 * level])[0] for level in range(256)]
+        pure_green = v * 3 >> 2
+        for b in range(v + 1):
+            if b > pure_green:
+                boost = pure_green * (b - pure_green) // (v - pure_green)
+                want = (boost, v, boost)
+            else:
+                want = (0, v * b // pure_green, 0)
+            colour = drawn[round(b * 255 / v)]
+            have = tuple(int(colour[i:i + 2], 16) for i in (0, 2, 4))
+            assert all(abs(h - w) <= slack for h, w in zip(have, want)), (v, b, have, want)
+
+
+def test_effect_library_covers_core_effects():
+    scripts = {path.stem.upper() for path in EFFECTS_DIR.glob('*.slumi')}
+    assert scripts == set(builtin_effects())
+
+
+@pytest.mark.parametrize('effect', sorted(set(builtin_effects()) - RANDOM_EFFECTS))
+def test_effect_library_looks_like_core_effect(effect, tmp_path):
+    scenarios = similar_effect(effect, effect_image(effect), tmp_dir=tmp_path)
+    # Room to spare in the instruction budget
+    assert max(scenario['ops'] for scenario in scenarios) <= MAX_OPS // 2, effect
+    for number, scenario in enumerate(scenarios[:FULL_BRIGHTNESS]):
+        # Average channel difference out of 255, and the share of LEDs that are clearly off
+        assert scenario['mean'] <= 8, f'{effect} scenario {number}: {scenario}'
+        assert scenario['bad'] <= 0.1, f'{effect} scenario {number}: {scenario}'
+
+
+@pytest.mark.parametrize('effect', sorted(RANDOM_EFFECTS))
+def test_random_effects_run(effect, tmp_path):
+    scenarios = similar_effect(effect, effect_image(effect), tmp_dir=tmp_path)
+    assert any(scenario['lit_got'] > 0 for scenario in scenarios), effect
+    assert max(scenario['ops'] for scenario in scenarios) <= MAX_OPS // 2, effect
+
+
+@pytest.mark.parametrize(
+    'effect,source',
+    [
+        ('CYCLE_LEFT_RIGHT', 'render {\n color hsv(x * 3.6, sat, 100)\n}'),  # no movement
+        ('SOLID_COLOR', 'render {\n color hsv(hue + 30, sat, 100)\n}'),
+        ('SPLASH', (EFFECTS_DIR / 'solid_splash.slumi').read_text()),
+    ],
+)
+def test_similar_detects_differences(effect, source, tmp_path):
+    scenarios = similar_effect(effect, compile_source(source).to_bytes(), tmp_dir=tmp_path)
+    assert any(scenario['mean'] > 8 or scenario['bad'] > 0.1 for scenario in scenarios[:FULL_BRIGHTNESS])
+
+
+# The chomper example
+
+CHOMPER = QMK_FIRMWARE / 'quantum/superlumi/examples/chomper.slumi'
+PILLS, RUNNING, ARMED, DIR, WAIT, POS, PREV = range(7)  # globals, in declaration order
+CHOMPER_RADIUS = math.sqrt(386)  # in x and y units, 0..100 across the keyboard
+
+
+class Session(HarnessProcess):
+    """Drives a script in the harness one frame at a time."""
+    def __init__(self, path, tmp_path):
+        image = tmp_path / 'chomper.slb'
+        image.write_bytes(compile_source(path.read_text(), str(path)).to_bytes())
+        super().__init__(image)
+        assert self.read() == 'load 0'
+        self.now = 1000
+        self.frame()  # the effect is running before any key is pressed
+
+    def frame(self, ms=20):
+        self.now += ms
+        self.command(f'now {self.now}')
+        assert self.send('frame').startswith('frame')
+
+    def press(self, row, col):
+        """Holds a key down for one frame, then lets go."""
+        self.command(f'down {row} {col}')
+        self.frame()
+        self.command(f'up {row} {col}')
+
+    def frames_until(self, done, limit=500):
+        """Runs frames until done() is true or limit frames have run; returns how many ran."""
+        for count in range(1, limit + 1):
+            self.frame()
+            if done():
+                return count
+        return limit
+
+    def glob(self, index):
+        return int(self.send(f'global {index}').split()[1])
+
+
 def _key_led(x_wanted):
     """The matrix position, LED index and x (0..100) of the key nearest a given x (0..224) in the middle row."""
     layout = harness_layout()
     keys = [(abs(led['x'] - x_wanted) + abs(led['y'] - 38), index, led) for index, led in enumerate(layout) if 'matrix' in led]
     _, index, led = min(keys)
     return led['matrix'], index, led['x'] * 100 / 224
+
+
+def test_chomper_eats_pills_ahead_and_keeps_pills_behind(tmp_path):
+    (row, col), index, key_x = _key_led(112)
+    s = Session(CHOMPER, tmp_path)
+    try:
+        s.press(row, col)
+        assert s.glob(PILLS) == ONE
+        colour = s.colors()[index]
+        channels = [int(colour[i:i + 2], 16) for i in (0, 2, 4)]
+        assert min(channels) >= 0x90 and max(channels) == 0xFF and min(channels) < 0xFF  # white with a tint of colour
+
+        # The pill arms a round five seconds away; a second pill doesn't put it off
+        s.frame()
+        assert s.glob(ARMED) == 1 and not s.glob(RUNNING)
+        for _ in range(100):
+            s.frame()
+        (row2, col2), _, _ = _key_led(40)
+        s.press(row2, col2)
+        assert s.glob(PILLS) == 2 * ONE
+        frames = s.frames_until(lambda: s.glob(RUNNING), 300)
+        assert s.glob(RUNNING) and not s.glob(ARMED)
+        assert (frames + 101) * 20 == 5000  # 101 frames since arming, before this wait
+        direction = 1 if s.glob(DIR) > 0 else -1
+        assert direction == (-1 if _key_led(40)[2] < 50 else 1)  # from the side furthest from the last key pressed
+
+        # The chomper is a round yellow body: in the middle of the keyboard it covers keys in every row
+        s.frames_until(lambda: abs(s.glob(POS) / ONE - 50) < 3)
+        assert abs(s.glob(POS) / ONE - 50) < 3
+        assert len([c for c in s.colors()[:88] if c[0:4] != '0000' and c[4:6] == '00']) >= 20
+
+        # Run until the chomper is past the key: the pill is gone
+        s.frames_until(lambda: direction * (s.glob(POS) / ONE - key_x) > CHOMPER_RADIUS + 2)
+        assert s.colors()[index] == '000000'
+        assert s.glob(PILLS) == (0 if direction * (_key_led(40)[2] - key_x) < 0 else ONE)
+        s.frames_until(lambda: not s.glob(PILLS) or not s.glob(RUNNING))  # the second pill, if it's further along
+        assert s.glob(PILLS) == 0
+
+        # The same key again, now behind the chomper: it survives the rest of the round
+        s.press(row, col)
+        s.frames_until(lambda: not s.glob(RUNNING))
+        assert not s.glob(RUNNING)
+        assert s.glob(PILLS) == ONE
+
+        # The pill left behind arms the next round, five seconds later, which eats it
+        s.frame()
+        assert s.glob(ARMED) == 1
+        frames = s.frames_until(lambda: s.glob(RUNNING), 300)
+        assert frames * 20 == 5000
+        s.frames_until(lambda: s.glob(PILLS) == 0)
+        assert s.glob(PILLS) == 0
+    finally:
+        s.close()
+
+
+@pytest.mark.parametrize('path', [CHOMPER, CHOMPER.with_suffix('.lumi')])
+def test_chomper_eats_on_its_last_move(path, tmp_path):
+    # At top speed with 300 ms frames the chomper moves about 38 a frame, so its last move takes it over the rightmost
+    # key and out at once: the pill there is still eaten
+    (row, col), index, key_x = _key_led(224)
+    s = Session(path, tmp_path)
+    try:
+        s.command('speed 255')
+        s.press(row, col)
+        assert s.glob(PILLS) == ONE
+        s.frames_until(lambda: s.glob(RUNNING), 300)
+        assert s.glob(RUNNING) and s.glob(DIR) > 0
+        while s.glob(RUNNING):
+            s.frame(300)
+        assert s.glob(PREV) / ONE < key_x and s.glob(PILLS) == 0
+    finally:
+        s.close()
+
+
+def test_chomper_skips_keys_next_to_a_pill(tmp_path):
+    (row, col), index, key_x = _key_led(112)
+    (row_next, col_next), index_next, next_x = _key_led(112 + 12)
+    (row_far, col_far), index_far, far_x = _key_led(112 + 25)
+    assert 4 < next_x - key_x < 7 and far_x - key_x > 10  # the next key along, and the one after it
+    s = Session(CHOMPER, tmp_path)
+    try:
+        s.press(row, col)
+        s.press(row_next, col_next)  # next to the pill: stays dark
+        assert s.glob(PILLS) == ONE
+        assert s.colors()[index_next] == '000000'
+        s.press(row_far, col_far)  # a key further on: a pill
+        assert s.glob(PILLS) == 2 * ONE
+        assert s.colors()[index_far] != '000000'
+    finally:
+        s.close()
 
 
 # Uploading: the CLI's protocol client against superlumi.c, built into the harness
@@ -1144,6 +1370,35 @@ def test_upload_info(device):
     assert info['storage'] and not info['loaded'] and not info['active']
 
 
+def test_upload_commit_save_boot_erase(device):
+    keyboard = Keyboard(device)
+    data = compile_source(CHOMPER.read_text()).to_bytes()
+    assert len(data) > 3 * 26  # needs several data packets
+
+    keyboard.upload(data)
+    info = keyboard.info()
+    assert info['loaded'] and info['active']
+    assert device.send('mode') == 'mode 60 1'  # selected, but not saved
+
+    # After a power cycle without saving, the script and the effect are gone
+    device.command('boot')
+    assert device.send('loaded') == 'loaded 0'
+    assert device.send('mode') == 'mode 1 1'
+
+    keyboard.upload(data)
+    keyboard.save()
+    assert device.send('mode') == 'mode 60 60'
+    device.command('boot')
+    assert device.send('loaded') == 'loaded 1'
+    assert device.send('mode') == 'mode 60 60'
+
+    keyboard.erase()
+    assert device.send('loaded') == 'loaded 0'
+    assert device.send('mode') == 'mode 1 1'
+    device.command('boot')
+    assert device.send('loaded') == 'loaded 0'
+
+
 def test_no_script_shows_the_colour_setting(device):
     # Without a script (none saved, or one for another firmware), the effect shows the colour setting, not darkness
     device.command('hsv 85 255 255')
@@ -1167,6 +1422,20 @@ def test_erase_goes_back_to_the_saved_effect(device):
     device.command('effect 9 0')
     keyboard.erase()
     assert device.send('mode') == 'mode 1 1'
+
+
+def test_lights_off_refuses_changes(device):
+    # QMK can't change the effect while the lighting is off, so the script can't be selected or saved
+    keyboard = Keyboard(device)
+    keyboard.upload(compile_source(RED_SOURCE).to_bytes())
+    device.command('lights 0')
+    with pytest.raises(SuperLumiError, match='lighting is off'):
+        keyboard.upload(compile_source(CHOMPER.read_text()).to_bytes())
+    with pytest.raises(SuperLumiError, match='lighting is off'):
+        keyboard.save()
+    device.command('lights 1')
+    assert device.send('frame').startswith('frame')
+    assert set(device.colors()[:88]) == {'ff0000'}  # still the first script
 
 
 def test_erase_with_lights_off_changes_nothing(device):
@@ -1222,6 +1491,18 @@ def test_no_upload_right_after_the_keyboard_starts(unconfirmed):
     assert e.value.status == STATUS_COOLDOWN
     device.command('tick 200')
     assert keyboard.commit(poll=0)
+
+
+def test_upload_rejected_keeps_running_script(device):
+    keyboard = Keyboard(device)
+    keyboard.upload(compile_source(RED_SOURCE).to_bytes())
+    bad = bytearray(compile_source(CHOMPER.read_text()).to_bytes())
+    bad[30] ^= 0xFF
+    with pytest.raises(SuperLumiError, match='crc'):
+        keyboard.upload(bytes(bad))
+    assert keyboard.info()['loaded']
+    assert device.send('frame').startswith('frame')
+    assert set(device.colors()[:88]) == {'ff0000'}
 
 
 def test_upload_protocol_errors(device):
@@ -2343,6 +2624,29 @@ def test_malformed_replies_are_errors():
     short = bytes([RAW_HID_ID, CMD_READ, 0, 0, 0, 26])
     with pytest.raises(SuperLumiError, match='less of the upload'):
         Keyboard(Canned(short, short, short)).read(26)
+
+
+@pytest.mark.parametrize('effect', ['SOLID_REACTIVE_WIDE', 'SOLID_REACTIVE_MULTIWIDE', 'SOLID_REACTIVE_CROSS', 'SOLID_REACTIVE_MULTICROSS'])
+def test_reactive_effects_stay_dark_long_after_a_press(effect, tmp_path):
+    # Long after a press, at full speed, the hit's age plus the distance once overflowed and lit the keys again
+    image = tmp_path / 'effect.bin'
+    image.write_bytes(effect_image(effect))
+    s = HarnessProcess(image)
+    try:
+        assert s.read() == 'load 0'
+        s.command('hsv 0 255 255')
+        s.command('speed 255')
+        s.send('frame init')
+        s.command('key 3 5')
+        frames = []
+        for wait in (100, 900, 19000, 20000, 20000):  # until 60 s, a while before the hit tracker forgets the hit
+            s.command(f'tick {wait}')
+            assert s.send('frame').startswith('frame')
+            frames.append(s.colors())
+        assert frames[0] != frames[1]  # lit right after the press, then faded
+        assert frames[2:] == [frames[1]] * 3
+    finally:
+        s.close()
 
 
 def test_old_hits_are_forgotten_and_new_ones_kept(tmp_path):

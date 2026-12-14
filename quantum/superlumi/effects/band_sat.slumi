@@ -1,0 +1,16 @@
+// Like QMK's BAND_SAT RGB matrix effect: A band of colour that sweeps across a white keyboard.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+type animation
+
+global var time = 0
+
+update {
+    time = (time + dt / 256 * (floor(speed * 32) + 1)) % 256
+}
+
+render {
+    let s = sat * 2.55
+    let d = abs(floor(x * 1.995 + 0.01) + 28 - floor(time))
+    color hsv(hue, max(s - d * 8, 0) * (s / 652.8), 100)
+}

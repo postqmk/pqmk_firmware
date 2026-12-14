@@ -1,0 +1,24 @@
+// Like QMK's JELLYBEAN_RAINDROPS RGB matrix effect: Random keys change to random colours.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+type animation
+
+global var tick = 0
+key var drop = 0
+
+init {
+    for k in 0..keys {
+        drop[k] = hsv(rand() * 360, (127 + rand() * 128) / 2.55, 100)
+    }
+}
+
+update {
+    tick = (tick + dt / 256 * min(speed * 128 + 16, 255)) % 1280
+    if floor(tick) % 5 == 0 {
+        drop[floor(rand() * keys)] = hsv(rand() * 360, (127 + rand() * 128) / 2.55, 100)
+    }
+}
+
+render {
+    color drop
+}

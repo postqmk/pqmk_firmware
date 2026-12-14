@@ -1,0 +1,15 @@
+// Like QMK's RIVERFLOW RGB matrix effect: Every key breathes on its own, in a flowing pattern.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+type animation
+
+global var time = 0
+
+update {
+    time = (time + dt / 256 * floor(speed * 16)) % 256
+}
+
+render {
+    let phase = time + index * (315 * floor(speed * 16) / 256)
+    color hsv(hue, sat, abs(sin(phase * 0.02454)) * 100)
+}

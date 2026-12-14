@@ -1,0 +1,20 @@
+// Like QMK's FLOWER_BLOOMING RGB matrix effect: Rainbow petals that bloom from the middle row, mirrored above and below it.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+type animation
+
+global var time = 0
+
+update {
+    time = (time + dt / 256 * (floor(speed * 12.8) + 1)) % 256
+}
+
+render {
+    let h = (x - y) * 9.45
+    // QMK swaps red and blue in the lower half, which mirrors the hue
+    color if y > center_y {
+        hsv(240 - h - time * 1.40625, sat, 100)
+    } else {
+        hsv(h - time * 1.40625, sat, 100)
+    }
+}

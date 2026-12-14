@@ -1,0 +1,28 @@
+// Like QMK's PIXEL_FLOW RGB matrix effect: Random colours flow along the keys.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+type animation
+
+global var wait = 0
+key var pixel = 0
+
+init {
+    for k in 0..keys {
+        pixel[k] = if rand() < 0.5 { 0 } else { hsv(rand() * 360, (127 + rand() * 128) / 2.55, 100) }
+    }
+}
+
+update {
+    wait -= dt
+    if wait < 0 {
+        for k in 0..keys - 1 {
+            pixel[k] = pixel[k + 1]
+        }
+        pixel[keys - 1] = if rand() < 0.5 { 0 } else { hsv(rand() * 360, (127 + rand() * 128) / 2.55, 100) }
+        wait = 3000 / floor(min(speed * 128 + 16, 255) / 16)
+    }
+}
+
+render {
+    color pixel
+}

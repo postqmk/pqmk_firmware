@@ -1,0 +1,8 @@
+// Like QMK's ALPHAS_MODS RGB matrix effect: Modifiers in the next hue over, the rest in the chosen colour; speed sets how far apart.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+type animation
+
+render {
+    color hsv(if modifier { hue + speed * 180 } else { hue }, sat, 100)
+}

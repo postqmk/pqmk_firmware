@@ -1,0 +1,39 @@
+// Like QMK's TYPING_HEATMAP RGB matrix effect: Keys heat up as you type on them and their neighbours, then cool down.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+type animation
+
+const STEP = 32
+const SPREAD = 40
+const AREA_LIMIT = 16
+
+global var cooling = 0
+key var heat = 0
+
+update {
+    // Presses since the last frame heat the key, and its neighbours less
+    for j in hits - new_hits..hits {
+        let pressed_key = hit_key(j)
+        for k in 0..keys {
+            if k == pressed_key {
+                heat[k] = min(heat[k] + STEP, 255)
+            } else {
+                let d = floor(dist(key_x(k), key_y(k), hit_x(j), hit_y(j)) * 2.24)
+                if d <= SPREAD {
+                    heat[k] = min(heat[k] + min(SPREAD - d, AREA_LIMIT), 255)
+                }
+            }
+        }
+    }
+    cooling += dt
+    if cooling >= 25 {
+        cooling = 0
+        for k in 0..keys {
+            heat[k] = max(heat[k] - 1, 0)
+        }
+    }
+}
+
+render {
+    color hsv((170 - max(heat - 85, 0)) * 1.40625, sat, min(heat, 85) * 3 / 2.55)
+}

@@ -1,0 +1,14 @@
+// Like QMK's SOLID_REACTIVE RGB matrix effect: Pressed keys shift to another hue, then fade back to the chosen colour.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+type animation
+
+render {
+    var offset = 255
+    for j in 0..hits {
+        if hit_key(j) == index {
+            offset = min(hit_age(j) * min(speed / 2 + 0.0039, 0.9961), 255)
+        }
+    }
+    color hsv(hue + (255 - offset) * 0.3516, sat, 100)
+}

@@ -1,0 +1,15 @@
+// Like QMK's HUE_WAVE RGB matrix effect: A wave of hue shift that scrolls from right to left.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+type animation
+
+global var time = 0
+
+update {
+    time = (time + dt / 256 * (floor(speed * 32) + 1)) % 256
+}
+
+render {
+    let wave = ((x * 2.24 - time + 128) % 256 + 256) % 256 - 128
+    color hsv(hue + abs(wave) * 0.1318, sat, 100)
+}

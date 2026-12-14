@@ -1,0 +1,25 @@
+// Like QMK's SOLID_REACTIVE_MULTINEXUS RGB matrix effect: Light runs out along the pressed keys' rows and columns.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+type animation
+
+render {
+    var h = hue
+    var v = 0
+    for j in 0..hits {
+        let dx = (x - hit_x(j)) * 2.24
+        let dy = (y - hit_y(j)) * 2.24
+        let d = floor(dist(dx, dy, 0, 0))
+        let tick = hit_age(j) * min(speed / 2 + 0.0039, 0.9961)
+        var effect = 255
+        if tick >= d {
+            effect = min(tick - d, 255)
+        }
+        if d > 72 || (abs(dx) > 8 && abs(dy) > 8) {
+            effect = 255
+        }
+        h = hue + dy * 0.3516
+        v = min(v + 255 - effect, 255)
+    }
+    color hsv(h, sat, v / 2.55)
+}

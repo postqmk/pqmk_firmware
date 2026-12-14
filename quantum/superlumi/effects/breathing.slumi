@@ -1,0 +1,14 @@
+// Like QMK's BREATHING RGB matrix effect: The whole keyboard breathes in the chosen colour.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+type animation
+
+global var time = 0
+
+update {
+    time = (time + dt / 256 * (floor(speed * 32) + 1)) % 256
+}
+
+render {
+    color hsv(hue, sat, abs(sin(time * 0.01227)) * 100)
+}

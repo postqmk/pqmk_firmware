@@ -1,0 +1,16 @@
+// Like QMK's CYCLE_OUT_IN_DUAL RGB matrix effect: Rainbow rings that move in towards two centres, one on each half.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+type animation
+
+global var time = 0
+
+update {
+    time = (time + dt / 256 * floor(speed * 64)) % 256
+}
+
+render {
+    let dx = center_x / 2 - abs(x - center_x)
+    let d = dist(dx, y, 0, center_y) * 2.24
+    color hsv((d * 3 + time) * 1.40625, sat, 100)
+}

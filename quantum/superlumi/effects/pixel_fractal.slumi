@@ -1,0 +1,36 @@
+// Like QMK's PIXEL_FRACTAL RGB matrix effect: Random pixels appear in the middle and move out to both sides, mirrored.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+type animation
+
+global var wait = 0
+global var cell[rows][cols] = 0
+key var on = 0
+
+update {
+    wait -= dt
+    if wait < 0 {
+        let mid = floor((cols + 1) / 2)
+        for r in 0..rows {
+            for c in 0..mid - 1 {
+                cell[r][c] = cell[r][c + 1]
+            }
+            cell[r][mid - 1] = rand() < 0.25
+            for c in 0..mid {
+                let left = key_at(r, c)
+                let right = key_at(r, cols - 1 - c)
+                if left >= 0 {
+                    on[left] = cell[r][c]
+                }
+                if right >= 0 {
+                    on[right] = cell[r][c]
+                }
+            }
+        }
+        wait = 3000 / floor(min(speed * 128 + 16, 255) / 16)
+    }
+}
+
+render {
+    color if on { hsv(hue, sat, 100) } else { 0 }
+}

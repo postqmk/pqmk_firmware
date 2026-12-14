@@ -1,0 +1,14 @@
+// Like QMK's SOLID_REACTIVE_SIMPLE RGB matrix effect: Pressed keys light up in the chosen colour and fade.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+type animation
+
+render {
+    var offset = 255
+    for j in 0..hits {
+        if hit_key(j) == index {
+            offset = min(hit_age(j) * min(speed / 2 + 0.0039, 0.9961), 255)
+        }
+    }
+    color hsv(hue, sat, (255 - offset) / 2.55)
+}

@@ -1,0 +1,14 @@
+// Like QMK's HUE_BREATHING RGB matrix effect: The chosen colour breathes a little towards the next hue.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+type animation
+
+global var time = 0
+
+update {
+    time = (time + dt / 256 * (floor(speed * 32) + 1)) % 256
+}
+
+render {
+    color hsv(hue + abs(sin(time * 0.01227)) * 16.7, sat, 100)
+}

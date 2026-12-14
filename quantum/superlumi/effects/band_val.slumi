@@ -1,0 +1,15 @@
+// Like QMK's BAND_VAL RGB matrix effect: A band of light that sweeps across the keyboard.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+type animation
+
+global var time = 0
+
+update {
+    time = (time + dt / 256 * (floor(speed * 32) + 1)) % 256
+}
+
+render {
+    let d = abs(floor(x * 1.995 + 0.01) + 28 - floor(time))
+    color hsv(hue, sat, max(255 - d * 8, 0) / 2.55)
+}

@@ -1,0 +1,17 @@
+// Like QMK's BAND_SPIRAL_SAT RGB matrix effect: A spiral of colour that spins on a white keyboard.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+type animation
+
+global var time = 0
+
+update {
+    time = (time + dt / 256 * floor(speed * 64)) % 256
+}
+
+render {
+    let a = atan2(y - center_y, x - center_x) * 40.744
+    let d = dist(x, y, center_x, center_y) * 2.24
+    let band = ((sat * 2.55 + d - time - a) % 256 + 256) % 256
+    color hsv(hue, band * sat / 256, 100)
+}

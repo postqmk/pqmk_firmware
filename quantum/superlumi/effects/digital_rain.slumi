@@ -1,0 +1,51 @@
+// Like QMK's DIGITAL_RAIN RGB matrix effect: Green drops fall down the columns, like the film.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+type animation
+
+const DROPS = 24
+const DROP_FRAMES = 28
+
+global var rain[rows][cols] = 0
+global var drop = 0
+key var level = 0
+
+update {
+    for c in 0..cols {
+        for r in 0..rows {
+            let v = rain[r][c]
+            if r == 0 && drop == 0 && rand() < 1 / DROPS {
+                rain[r][c] = 255
+            } else if v > 0 && v < 255 {
+                rain[r][c] = v - 1
+            }
+            let k = key_at(r, c)
+            if k >= 0 {
+                level[k] = rain[r][c]
+            }
+        }
+    }
+    drop += 1
+    if drop > DROP_FRAMES {
+        drop = 0
+        var r = rows - 1
+        while r > 0 {
+            for c in 0..cols {
+                if r == rows - 1 && rain[r][c] == 255 {
+                    rain[r][c] = 254
+                }
+                if rain[r - 1][c] >= 255 {
+                    rain[r - 1][c] = 254
+                    rain[r][c] = 255
+                }
+            }
+            r -= 1
+        }
+    }
+}
+
+render {
+    // The head of a drop is white-green, the tail fades to dark green
+    let boost = max(level - 191, 0) * 2.98
+    color rgb_raw(boost, min(level * 1.335, 255), boost)
+}

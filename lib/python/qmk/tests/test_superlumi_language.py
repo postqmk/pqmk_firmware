@@ -7,6 +7,7 @@ import os
 
 import pytest
 
+from qmk.constants import QMK_FIRMWARE
 from qmk.superlumi import bytecode
 from qmk.superlumi.nodes import CompileError
 from qmk.tests.superlumi_harness import run_commands, first_key, HANDLER, ONE
@@ -99,6 +100,14 @@ def test_lumiscript_layout():
     # glow is a number per key, was a flag per key
     assert image.arrays == [('i32', bytecode.DIM_LEDS, 0), ('u8', bytecode.DIM_LEDS, 0)]
     assert set(image.handlers) == {'init', 'update', 'render'}
+
+
+def test_lumiscript_examples_compile():
+    # The compiler refuses images over the keyboard's limit, so compiling is the whole check
+    paths = sorted((QMK_FIRMWARE / 'quantum/superlumi/examples').glob('*.lumi'))
+    assert paths
+    for path in paths:
+        compile_source(path.read_text(), str(path)).to_bytes()
 
 
 # The SuperLumi additions
@@ -684,6 +693,40 @@ def test_compile_command(tmp_path):
     result = check_subcommand('superlumi-compile', str(script))
     assert result.returncode == 0, result.stdout
     assert (tmp_path / 'glow.slb').read_bytes()[:2] == b'SL'
+
+
+def test_chomper_lumi_eats_pills(tmp_path):
+    """The LumiScript chomper example: pressed keys become pills, then a round eats them all and ends."""
+    path = QMK_FIRMWARE / 'quantum/superlumi/examples/chomper.lumi'
+    layout = harness_layout()
+    image = compile_source(path.read_text(), 'chomper.lumi')
+    commands = ['speed 128', 'frame init']
+    now = 0
+
+    def frames(n):
+        nonlocal now
+        for _ in range(n):
+            now += 16
+            commands.extend([f'now {now}', 'frame'])
+
+    for row, col in ((3, 3), (2, 10)):
+        commands.append(f'down {row} {col}')
+        frames(1)
+        commands.append(f'up {row} {col}')
+        frames(1)
+    commands += ['global 0', 'dump']  # pills
+    frames(353)  # the round starts five seconds after the first pill; by now it's a quarter of the way across
+    commands += ['global 1', 'dump']  # running, mid-round
+    frames(200)
+    commands += ['global 0', 'global 1']
+    out = run_commands(image.to_bytes(), commands, tmp_dir=tmp_path)
+    values = [int(line.split()[-1]) for line in out if line.startswith('global')]
+    dumps = [line.split()[:len(layout)] for line in out if len(line.split()) > 50]
+    assert values[0] == 2 * ONE  # two pills
+    assert sum(c != '000000' for c in dumps[0]) == 2  # glowing
+    assert values[1] == 1  # a round is under way (a 0/1 flag, so not 16.16)
+    assert sum(c[4:6] == '00' and c[0:2] != '00' for c in dumps[1]) >= 15  # a big yellow chomper
+    assert values[2:] == [0, 0]  # both eaten, round over
 
 
 def test_coordinate_range_is_checked():

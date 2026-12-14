@@ -1,0 +1,8 @@
+// Like QMK's GRADIENT_UP_DOWN RGB matrix effect: A hue gradient from top to bottom; speed sets how wide it is.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+type animation
+
+render {
+    color hsv(hue + floor(speed * 32) * floor(y * 0.14 + 0.01) * 1.40625, sat, 100)
+}

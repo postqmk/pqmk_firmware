@@ -1,0 +1,18 @@
+// Like QMK's STARLIGHT_SMOOTH RGB matrix effect: Every key twinkles on its own, smoothly.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+type animation
+
+global var time = 0
+key var offset = 0
+
+update {
+    time = (time + dt / 256 * (floor(speed * 32) + 1)) % 256
+}
+
+render {
+    if offset == 0 {
+        offset = floor(rand() * 256)
+    }
+    color hsv(hue, sat, abs(sin((time + offset) % 256 * 0.01227)) * 100)
+}

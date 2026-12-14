@@ -1,0 +1,67 @@
+type animation
+
+global var pills = 0
+global var running = 0
+global var armed = 0
+global var dir = 1
+global var wait = 0
+global var pos = 0
+global var prev = 0
+global var t = 0
+global var last_x = 50
+global var eating = 0
+
+key var pill = 0
+key var was_pressed = 0
+
+update {
+    t = (t + dt) % 3600
+    eating = running
+    if running {
+        prev = pos
+        pos = pos + dir * dt * (speed * 0.056 + 0.014)
+        if pos > 122 || pos < -22 {
+            running = 0
+        }
+    } else if armed {
+        wait = wait - dt
+        if wait <= 0 {
+            armed = 0
+            running = 1
+            dir = if last_x < 50 { -1 } else { 1 }
+            pos = if dir > 0 { -22 } else { 122 }
+            prev = pos
+        }
+    } else if pills > 0 {
+        armed = 1
+        wait = 5000
+    }
+}
+
+render {
+    if pressed && !was_pressed && !pill {
+        pill = 1
+        pills = pills + 1
+        last_x = x
+    }
+    was_pressed = pressed
+
+    let dx = x - pos
+    let dy = y - 14.3
+    let ahead = dx * dir
+    if eating && pill && (x - prev) * dir >= 0 && ahead <= 0 {
+        pill = 0
+        pills = pills - 1
+    }
+
+    let candy = if pill { hsv(t * 0.6 + x * 3.6 + y * 2, 35, 100) } else { rgb(0, 0, 0) }
+    color if running && dx * dx + dy * dy <= 386 {
+        if ahead > 0 && abs(dy) < ahead {
+            candy
+        } else {
+            hsv(60, 100, 100)
+        }
+    } else {
+        candy
+    }
+}

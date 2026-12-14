@@ -1,0 +1,92 @@
+// The chomper: every key you press becomes a glowing pill, unless a key next to it already is one. Five seconds
+// after the first one, a yellow chomper crosses the keyboard, left to right or right to left, and eats the pills it
+// passes. A pill added behind it waits for the next round, five seconds after this one.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+type animation
+
+const START = -22   // x runs 0..100 across the keyboard; the chomper starts and ends just outside it
+const END = 122
+const DELAY = 5000  // milliseconds from the first waiting pill to the round that eats it
+const NEIGHBOUR = 9 // keys closer than this are next to each other (keys are about 5.5 apart, 7.8 diagonally)
+
+global var pills = 0
+global var running = 0
+global var armed = 0
+global var dir = 1
+global var wait = 0
+global var pos = 0
+global var prev = 0
+global var t = 0
+global var last_x = 50
+global var eating = 0  // the chomper moved this frame, also on its last move out
+
+key var pill = 0
+key var was_pressed = 0
+
+update {
+    t = (t + dt) % 3600
+    eating = running
+    if running {
+        prev = pos
+        pos += dir * dt * (speed * 0.056 + 0.014)
+        if pos > END || pos < START {
+            running = 0
+        }
+    } else if armed {
+        // Counting down to the round
+        wait -= dt
+        if wait <= 0 {
+            armed = 0
+            running = 1
+            // From the side furthest from the last key pressed
+            dir = if last_x < 50 { -1 } else { 1 }
+            pos = if dir > 0 { START } else { END }
+            prev = pos
+        }
+    } else if pills > 0 {
+        // A pill is waiting: a round in DELAY milliseconds (more pills don't put it off)
+        armed = 1
+        wait = DELAY
+    }
+}
+
+render {
+    // A key that has just gone down becomes a pill, unless a key next to it already is one
+    if pressed && !was_pressed && !pill {
+        var crowded = 0
+        for k in 0..keys {
+            if pill[k] && dist(x, y, key_x(k), key_y(k)) < NEIGHBOUR {
+                crowded = 1
+                break
+            }
+        }
+        if !crowded {
+            pill = 1
+            pills += 1
+            last_x = x
+        }
+    }
+    was_pressed = pressed
+
+    let dx = x - pos
+    let dy = y - 14.3
+    let ahead = dx * dir
+    if eating && pill && (x - prev) * dir >= 0 && ahead <= 0 {
+        pill = 0
+        pills -= 1
+    }
+
+    // Pills cycle through soft rainbow colours (white tinted red, then yellow, green and blue) every 0.6 seconds, each
+    // a little ahead of its neighbour on the left
+    let candy = if pill { hsv(t * 0.6 + x * 3.6 + y * 2, 35, 100) } else { rgb(0, 0, 0) }
+    color if running && dx * dx + dy * dy <= 386 {
+        if ahead > 0 && abs(dy) < ahead {
+            candy
+        } else {
+            hsv(60, 100, 100)
+        }
+    } else {
+        candy
+    }
+}
