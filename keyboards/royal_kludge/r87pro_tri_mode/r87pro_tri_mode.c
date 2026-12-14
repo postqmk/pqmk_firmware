@@ -776,6 +776,12 @@ void keyboard_post_init_kb(void) {
 }
 
 void housekeeping_task_kb(void) {
+    // Editing only works while the slot shows: whatever changes the effect (VIA, a SuperLumi script starting) ends
+    // it, or key presses would go on colouring a slot nobody sees instead of typing
+    if (rgb_record_is_editing() && rgb_matrix_get_mode() != RGB_MATRIX_CUSTOM_PER_KEY_SLOT) {
+        rgb_record_stop_edit();
+        led_update_ports(host_keyboard_led_state());
+    }
     linker_task();
     if (wireless_started) {
         mode_switch_task();
