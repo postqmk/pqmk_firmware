@@ -6,3 +6,6 @@ LOW_POWER_ENABLE = yes
 SRC += \
     side_light.c \
     rgb_record.c
+
+SUPERLUMI_ENABLE = yes
+SUPERLUMI_STORAGE = spi_flash

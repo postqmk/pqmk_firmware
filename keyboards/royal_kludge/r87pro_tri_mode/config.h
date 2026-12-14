@@ -64,3 +64,7 @@
 
 /* Settings plus three custom per-key lighting slots (6 x 17 keys, 2 bytes each) */
 #define EECONFIG_KB_DATA_SIZE (4 + 3 * 6 * 17 * 2)
+
+// SuperLumi uploads wait for Fn (row 5, col 9) and CAL (row 0, col 13) to be pressed together; both blink meanwhile
+#define SUPERLUMI_CONFIRM_KEY 0, 13
+#define SUPERLUMI_CONFIRM_WITH 5, 9
