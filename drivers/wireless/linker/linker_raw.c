@@ -12,6 +12,7 @@
 #    include "raw_hid.h"
 #    include "usb_descriptor.h"
 #    include "linker.h"
+#    include "connection.h"
 
 void linker_send_raw_hid(uint8_t *data, uint8_t length) {
     if (length != RAW_EPSIZE) {
@@ -22,7 +23,7 @@ void linker_send_raw_hid(uint8_t *data, uint8_t length) {
 }
 
 void md_receive_raw_cb(uint8_t *data, uint8_t length) {
-    raw_hid_receive(data, length);
+    raw_hid_receive_from(connection_get_host_driver(CONNECTION_HOST_2P4GHZ), data, length);
 }
 
 #endif

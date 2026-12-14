@@ -8,6 +8,10 @@ void raw_hid_send(uint8_t *data, uint8_t length) {
     host_raw_hid_send(data, length);
 }
 
+void raw_hid_receive_from(host_driver_t *from, uint8_t *data, uint8_t length) {
+    raw_hid_receive(data, length);
+}
+
 __attribute__((weak)) void raw_hid_receive(uint8_t *data, uint8_t length) {
     // Users should #include "raw_hid.h" in their own code
     // and implement this function there. Leave this as weak linkage

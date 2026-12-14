@@ -4,6 +4,7 @@
 #pragma once
 
 #include <stdint.h>
+#include "host_driver.h"
 
 /**
  * \file
@@ -19,6 +20,15 @@
  * \param length The length of the buffer. Always 32.
  */
 void raw_hid_receive(uint8_t *data, uint8_t length);
+
+/**
+ * \brief Called by the transports with each raw HID report received: passes it on to raw_hid_receive().
+ *
+ * \param from The host driver of the connection it came in on.
+ * \param data A pointer to the received data. Always 32 bytes in length.
+ * \param length The length of the buffer. Always 32.
+ */
+void raw_hid_receive_from(host_driver_t *from, uint8_t *data, uint8_t length);
 
 /**
  * \brief Send an HID report.

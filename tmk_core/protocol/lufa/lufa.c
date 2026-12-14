@@ -175,7 +175,7 @@ void raw_hid_task(void) {
         Endpoint_ClearOUT();
 
         if (data_read) {
-            raw_hid_receive(data, sizeof(data));
+            raw_hid_receive_from(host_get_driver(), data, sizeof(data));
         }
     }
 }
