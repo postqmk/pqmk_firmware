@@ -33,6 +33,7 @@ void host_task(void);
 /* host driver */
 void           host_set_driver(host_driver_t *driver);
 host_driver_t *host_get_driver(void);
+host_driver_t *host_get_active_driver(void); // the one host_*_send() goes to
 
 /* host driver interface */
 bool    host_can_send_nkro(void);

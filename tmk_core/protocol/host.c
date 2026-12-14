@@ -102,7 +102,7 @@ void host_task(void) {
 #endif
 }
 
-static host_driver_t *host_get_active_driver(void) {
+host_driver_t *host_get_active_driver(void) {
 #ifdef CONNECTION_ENABLE
     return connection_get_host_driver(active_host);
 #else

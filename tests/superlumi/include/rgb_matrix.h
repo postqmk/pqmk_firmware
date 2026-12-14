@@ -56,9 +56,15 @@ void rgb_matrix_forget_hits(void);
 extern uint8_t g_rgb_frame_buffer[MATRIX_ROWS][MATRIX_COLS];
 #endif
 
-// The harness has no effect enum; this stands in for the script effect's
+// The harness has no effect enum; these stand in for the parts superlumi.c uses
 #define RGB_MATRIX_SCRIPT 60 // saved modes are 6 bits
+#define RGB_MATRIX_DEFAULT_MODE 1
+#define RGB_MATRIX_MAXIMUM_BRIGHTNESS 200
+void    rgb_matrix_mode(uint8_t mode);
+void    eeconfig_force_flush_rgb_matrix(void);
+void    rgb_matrix_mode_noeeprom(uint8_t mode);
 uint8_t rgb_matrix_get_mode(void);
+uint8_t rgb_matrix_is_enabled(void);
 
 rgb_t   rgb_matrix_hsv_to_rgb(hsv_t hsv);
 void    rgb_matrix_set_color(int index, uint8_t red, uint8_t green, uint8_t blue);

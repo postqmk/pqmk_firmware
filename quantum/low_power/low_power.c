@@ -7,6 +7,9 @@
 #include "keyboard.h"
 #include "suspend.h"
 #include "timer.h"
+#ifdef SUPERLUMI_ENABLE
+#    include "superlumi.h"
+#endif
 
 #ifndef LOW_POWER_SLEEP_TIMEOUT
 #    define LOW_POWER_SLEEP_TIMEOUT 300000
@@ -206,6 +209,9 @@ static pin_t changed_wake_pin(void) {
 }
 
 static void enter_sleep(connection_host_t host, bool host_asleep) {
+#ifdef SUPERLUMI_ENABLE
+    superlumi_cancel_upload(); // also done by suspend_power_down_quantum(); here for every level change
+#endif
     level           = LOW_POWER_SLEEP;
     wake_host_time  = timer_read32();
     sleep_host      = host;
@@ -219,6 +225,9 @@ static void enter_sleep(connection_host_t host, bool host_asleep) {
 }
 
 static void enter_stop(low_power_level_t new_level) {
+#ifdef SUPERLUMI_ENABLE
+    superlumi_cancel_upload();
+#endif
     level     = new_level;
     stop_time = timer_read32();
     checking  = false;
@@ -228,6 +237,9 @@ static void enter_stop(low_power_level_t new_level) {
 
 // From LOW_POWER_STOP or LOW_POWER_OFF back to LOW_POWER_SLEEP.
 static void leave_stop(low_power_wake_t reason) {
+#ifdef SUPERLUMI_ENABLE
+    superlumi_cancel_upload();
+#endif
     low_power_level_t old_level = level;
     level                       = LOW_POWER_SLEEP;
     checking                    = false;
@@ -238,6 +250,9 @@ static void leave_stop(low_power_wake_t reason) {
 
 // From any level back to LOW_POWER_ACTIVE.
 static void leave(low_power_wake_t reason) {
+#ifdef SUPERLUMI_ENABLE
+    superlumi_cancel_upload();
+#endif
     if (level >= LOW_POWER_STOP) {
         leave_stop(reason);
     }

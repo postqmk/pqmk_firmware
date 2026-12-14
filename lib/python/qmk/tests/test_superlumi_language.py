@@ -670,6 +670,13 @@ def test_compile_command_rejects_binary_files(tmp_path):
     assert 'not a text file' in result.stdout
 
 
+def test_upload_command_rejects_bad_device_ids():
+    from qmk.tests.test_cli_commands import check_subcommand
+    result = check_subcommand('superlumi-upload', '--device', 'zz:1', '--info')
+    assert result.returncode != 0
+    assert 'not a USB ID' in result.stdout
+
+
 def test_compile_command(tmp_path):
     from qmk.tests.test_cli_commands import check_subcommand
     script = tmp_path / 'glow.lumi'

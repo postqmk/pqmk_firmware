@@ -17,6 +17,7 @@ HANDLER = {name: index for index, name in enumerate(bytecode.HANDLERS)}  # for t
 SOURCES = [
     'tests/superlumi/harness.c',
     'quantum/superlumi/superlumi_vm.c',
+    'quantum/superlumi/superlumi.c',
     'quantum/color.c',
     'quantum/led_tables.c',
     'lib/lib8tion/lib8tion.c',
@@ -58,8 +59,13 @@ def effect_enables():
     return sorted(names)
 
 
-def layout_header():
-    """harness_layout.h: matrix size, LED layout and the RGB matrix switches.
+CONFIRM_KEY = (0, 13)  # the R87 Pro's CAL key, as on the keyboard
+CONFIRM_WITH = (5, 9)  # and its Fn key
+
+
+def layout_header(confirm_key=CONFIRM_KEY, confirm_with=CONFIRM_WITH, defines=()):
+    """harness_layout.h: matrix size, LED layout and the RGB matrix switches, with the confirm keys (confirm_with None
+    for none) and any extra defines.
     """
     info = info_json(KEYBOARD)
     rows = info['matrix_size']['rows']
@@ -81,9 +87,13 @@ def layout_header():
         '#define RGB_MATRIX_KEYPRESSES',
         '#define RGB_MATRIX_FRAMEBUFFER_EFFECTS',
         '#define SUPERLUMI_HOST_TEST',
+        f'#define SUPERLUMI_CONFIRM_KEY {confirm_key[0]}, {confirm_key[1]}',
         f'#define HARNESS_CENTER {{{center[0]}, {center[1]}}}',
     ]
     lines += [f'#define ENABLE_RGB_MATRIX_{name}' for name in effect_enables()]
+    if confirm_with:
+        lines.append(f'#define SUPERLUMI_CONFIRM_WITH {confirm_with[0]}, {confirm_with[1]}')
+    lines += [f'#define {define}' for define in defines]
     matrix_init = ', '.join('{' + ', '.join(str(v) for v in row) + '}' for row in matrix)
     points = ', '.join(f'{{{led["x"]}, {led["y"]}}}' for led in layout)
     flags = ', '.join(str(led.get('flags', 0)) for led in layout)
@@ -91,15 +101,18 @@ def layout_header():
     return '\n'.join(lines) + '\n'
 
 
-def build_harness():
-    """Builds the harness if needed and returns its path.
+def build_harness(confirm_key=CONFIRM_KEY, confirm_with=CONFIRM_WITH, defines=()):
+    """Builds the harness if needed and returns its path; other confirm keys or extra defines build a variant of
+    their own.
     """
-    build_dir = QMK_FIRMWARE / '.build' / 'superlumi' / KEYBOARD.replace('/', '_')
+    settings = (tuple(confirm_key), tuple(confirm_with or ('none',)), tuple(defines))
+    variant = '' if settings == (CONFIRM_KEY, CONFIRM_WITH, ()) else '_' + '_'.join(map(str, sum(settings, ())))
+    build_dir = QMK_FIRMWARE / '.build' / 'superlumi' / (KEYBOARD.replace('/', '_') + variant)
     build_dir.mkdir(parents=True, exist_ok=True)
     header = build_dir / 'harness_layout.h'
     binary = build_dir / 'harness'
 
-    content = layout_header()
+    content = layout_header(confirm_key, confirm_with, defines)
     if not header.exists() or header.read_text() != content:
         header.write_text(content)
 
@@ -160,8 +173,8 @@ def similar_effect(effect, image_bytes, tmp_dir, frames=150, slice_ops=None):
 
 class HarnessProcess:
     """The harness's run mode, one command at a time."""
-    def __init__(self, *args):
-        self.proc = subprocess.Popen([str(build_harness()), 'run'] + [str(a) for a in args], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    def __init__(self, *args, harness=None):
+        self.proc = subprocess.Popen([str(harness or build_harness()), 'run'] + [str(a) for a in args], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 
     def command(self, line):
         """Sends a command that prints nothing."""

@@ -11,8 +11,9 @@
 #    define RGB_MATRIX_FRAMEBUFFER_EFFECTS
 #endif
 
-// reactive
-#if defined(ENABLE_RGB_MATRIX_SOLID_REACTIVE_SIMPLE) || \
+// reactive; SuperLumi scripts see key presses through the same hit tracker
+#if defined(SUPERLUMI_ENABLE) || \
+    defined(ENABLE_RGB_MATRIX_SOLID_REACTIVE_SIMPLE) || \
     defined(ENABLE_RGB_MATRIX_SOLID_REACTIVE) || \
     defined(ENABLE_RGB_MATRIX_SOLID_REACTIVE_WIDE) || \
     defined(ENABLE_RGB_MATRIX_SOLID_REACTIVE_MULTIWIDE) || \

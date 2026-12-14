@@ -139,6 +139,12 @@ enum rgb_matrix_effects {
 #    endif
 #    undef RGB_MATRIX_EFFECT
 #endif
+
+#ifdef SUPERLUMI_ENABLE
+    // Runs the uploaded SuperLumi script. After the custom effects, so turning SuperLumi on doesn't change their
+    // numbers, which saved settings and VIA definitions use
+    RGB_MATRIX_SCRIPT,
+#endif
     // --------------------------------------
     // -----End rgb effect enum macros-------
 
@@ -298,6 +304,10 @@ extern uint32_t     g_rgb_timer;
 extern led_config_t g_led_config;
 #ifdef RGB_MATRIX_KEYREACTIVE_ENABLED
 extern last_hit_t g_last_hit_tracker;
+#endif
+#ifdef SUPERLUMI_ENABLE
+// Forgets the recent key hits, so a newly started script doesn't see what was typed before
+void rgb_matrix_forget_hits(void);
 #endif
 #ifdef RGB_MATRIX_FRAMEBUFFER_EFFECTS
 extern uint8_t g_rgb_frame_buffer[MATRIX_ROWS][MATRIX_COLS];

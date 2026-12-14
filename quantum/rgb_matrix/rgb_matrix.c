@@ -21,12 +21,16 @@
 #include "eeconfig.h"
 #include "keyboard.h"
 #include "sync_timer.h"
+#include "host.h"
 #include "debug.h"
 #include <string.h>
 #include <math.h>
 #include <stdlib.h>
 
 #include <lib/lib8tion/lib8tion.h>
+#ifdef SUPERLUMI_ENABLE
+#    include "superlumi.h"
+#endif
 
 #ifndef RGB_MATRIX_CENTER
 const led_point_t k_rgb_matrix_center = {112, 32};
@@ -198,6 +202,13 @@ void rgb_matrix_set_color_all(uint8_t red, uint8_t green, uint8_t blue) {
 #endif
 }
 
+#ifdef SUPERLUMI_ENABLE
+void rgb_matrix_forget_hits(void) {
+    memset(&last_hit_buffer, 0, sizeof(last_hit_buffer));
+    memset(&g_last_hit_tracker, 0, sizeof(g_last_hit_tracker));
+}
+#endif
+
 void rgb_matrix_handle_key_event(uint8_t row, uint8_t col, bool pressed) {
 #ifndef RGB_MATRIX_SPLIT
     if (!is_keyboard_master()) return;
@@ -231,6 +242,9 @@ void rgb_matrix_handle_key_event(uint8_t row, uint8_t col, bool pressed) {
         last_hit_buffer.index[index] = led[i];
         last_hit_buffer.tick[index]  = 0;
         last_hit_buffer.count++;
+#    ifdef SUPERLUMI_ENABLE
+        sl_note_hit();
+#    endif
     }
 #endif // RGB_MATRIX_KEYREACTIVE_ENABLED
 
@@ -337,6 +351,9 @@ static void rgb_task_start(void) {
 #ifdef RGB_MATRIX_KEYREACTIVE_ENABLED
     g_last_hit_tracker = last_hit_buffer;
 #endif // RGB_MATRIX_KEYREACTIVE_ENABLED
+#ifdef SUPERLUMI_ENABLE
+    sl_take_keys(); // with the hits, from the same matrix scan
+#endif
 
     // Ideally we would also stop sending zeros to the LED driver PWM buffers
     // while suspended and just do a software shutdown. This is a cheap hack for now.
@@ -416,6 +433,12 @@ static void rgb_task_render(uint8_t effect) {
             // -----End rgb effect switch case macros-------
             // ---------------------------------------------
 
+#ifdef SUPERLUMI_ENABLE
+        case RGB_MATRIX_SCRIPT:
+            rendering = sl_render(&rgb_effect_params);
+            break;
+#endif
+
         // Factory default magic value
         case UINT8_MAX: {
             rgb_matrix_test();
@@ -451,10 +474,25 @@ static void rgb_task_flush(uint8_t effect) {
     rgb_task_state = SYNCING;
 }
 
+#ifdef SUPERLUMI_ENABLE
+// Whether the computer the keyboard answers is still there: an upload waiting for its user ends when it's gone. The
+// active connection's driver, not host_get_driver(), which is always the protocol's (USB), connected or not.
+static bool host_connected(void) {
+    host_driver_t *driver = host_get_active_driver();
+    return driver && (!driver->is_connected || driver->is_connected());
+}
+#endif
+
 void rgb_matrix_task(void) {
     rgb_task_timers();
 
     uint8_t effect = rgb_current_effect;
+
+#ifdef SUPERLUMI_ENABLE
+    superlumi_task(rgb_indicators_enabled(effect) && host_connected());
+    // A script's frame can take more than one render call; it carries on in slices on the passes in between
+    if (effect == RGB_MATRIX_SCRIPT && rgb_task_state != RENDERING) sl_task();
+#endif
 
     switch (rgb_task_state) {
         case STARTING:
@@ -467,10 +505,16 @@ void rgb_matrix_task(void) {
                     rgb_matrix_indicators();
                 }
                 rgb_matrix_indicators_advanced(&rgb_effect_params);
+#ifdef SUPERLUMI_ENABLE
+                if (rgb_task_state == FLUSHING) superlumi_indicators(); // over every other indicator
+#endif
             }
             break;
         case FLUSHING:
             rgb_task_flush(effect);
+#ifdef SUPERLUMI_ENABLE
+            superlumi_flushed();
+#endif
             break;
         case SYNCING:
             rgb_task_sync();
@@ -548,6 +592,9 @@ __attribute__((weak)) bool rgb_matrix_indicators_advanced_user(uint8_t led_min, 
 
 void rgb_matrix_init(void) {
     rgb_matrix_driver.init();
+#ifdef SUPERLUMI_ENABLE
+    superlumi_init();
+#endif
 
 #ifdef RGB_MATRIX_KEYREACTIVE_ENABLED
     g_last_hit_tracker.count = 0;
@@ -570,6 +617,9 @@ void rgb_matrix_init(void) {
 }
 
 void rgb_matrix_set_suspend_state(bool state) {
+#ifdef SUPERLUMI_ENABLE
+    if (state) superlumi_cancel_upload(); // nobody can see the confirm key blink
+#endif
 #ifdef RGB_MATRIX_SLEEP
     if (state && !suspend_state) { // only run if turning off, and only once
         rgb_task_render(0);        // turn off all LEDs when suspending
@@ -583,8 +633,17 @@ bool rgb_matrix_get_suspend_state(void) {
     return suspend_state;
 }
 
+// The lighting goes off: nobody can see a confirm key blink any more. Right away, not on the next lighting pass, by
+// when it may be back on, or a key press may have ended the upload as an ordinary cancel
+static void lighting_off(void) {
+#if defined(SUPERLUMI_ENABLE)
+    superlumi_cancel_upload();
+#endif
+}
+
 void rgb_matrix_toggle_eeprom_helper(bool write_to_eeprom) {
     rgb_matrix_config.enable ^= 1;
+    if (!rgb_matrix_config.enable) lighting_off();
     rgb_task_state = STARTING;
     eeconfig_flag_rgb_matrix(write_to_eeprom);
     dprintf("rgb matrix toggle [%s]: rgb_matrix_config.enable = %u\n", (write_to_eeprom) ? "EEPROM" : "NOEEPROM", rgb_matrix_config.enable);
@@ -614,6 +673,7 @@ void rgb_matrix_disable(void) {
 void rgb_matrix_disable_noeeprom(void) {
     if (rgb_matrix_config.enable) rgb_task_state = STARTING;
     rgb_matrix_config.enable = 0;
+    lighting_off();
 }
 
 uint8_t rgb_matrix_is_enabled(void) {
@@ -868,6 +928,10 @@ const char *rgb_matrix_get_mode_name(uint8_t mode) {
     switch (mode) {
         case RGB_MATRIX_NONE:
             return "NONE";
+#    ifdef SUPERLUMI_ENABLE
+        case RGB_MATRIX_SCRIPT:
+            return "SCRIPT";
+#    endif
 
 #    define RGB_MATRIX_EFFECT(name, ...) \
         case RGB_MATRIX_##name:          \

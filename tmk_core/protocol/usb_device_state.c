@@ -23,6 +23,9 @@
 #ifdef OS_DETECTION_ENABLE
 #    include "os_detection.h"
 #endif
+#ifdef SUPERLUMI_ENABLE
+#    include "superlumi.h"
+#endif
 
 static struct usb_device_state usb_device_state = {.idle_rate = 0, .leds = 0, .protocol = USB_PROTOCOL_REPORT, .configure_state = USB_DEVICE_STATE_NO_INIT};
 
@@ -32,6 +35,8 @@ __attribute__((weak)) void notify_usb_device_state_change_kb(struct usb_device_s
 
 __attribute__((weak)) void notify_usb_device_state_change_user(struct usb_device_state usb_device_state) {}
 
+// Plugged in or out, suspended, woken or reset cancel a waiting SuperLumi upload; LED, protocol and idle rate reports
+// don't
 static void notify_usb_device_state_change(struct usb_device_state usb_device_state) {
 #if defined(HAPTIC_ENABLE) && HAPTIC_OFF_IN_LOW_POWER
     haptic_notify_usb_device_state_change();
@@ -45,26 +50,41 @@ static void notify_usb_device_state_change(struct usb_device_state usb_device_st
 }
 
 void usb_device_state_set_configuration(bool is_configured, uint8_t configuration_number) {
+#ifdef SUPERLUMI_ENABLE
+    superlumi_cancel_upload();
+#endif
     usb_device_state.configure_state = is_configured ? USB_DEVICE_STATE_CONFIGURED : USB_DEVICE_STATE_INIT;
     notify_usb_device_state_change(usb_device_state);
 }
 
 void usb_device_state_set_suspend(bool is_configured, uint8_t configuration_number) {
+#ifdef SUPERLUMI_ENABLE
+    superlumi_cancel_upload();
+#endif
     usb_device_state.configure_state = USB_DEVICE_STATE_SUSPEND;
     notify_usb_device_state_change(usb_device_state);
 }
 
 void usb_device_state_set_resume(bool is_configured, uint8_t configuration_number) {
+#ifdef SUPERLUMI_ENABLE
+    superlumi_cancel_upload();
+#endif
     usb_device_state.configure_state = is_configured ? USB_DEVICE_STATE_CONFIGURED : USB_DEVICE_STATE_INIT;
     notify_usb_device_state_change(usb_device_state);
 }
 
 void usb_device_state_set_reset(void) {
+#ifdef SUPERLUMI_ENABLE
+    superlumi_cancel_upload();
+#endif
     usb_device_state.configure_state = USB_DEVICE_STATE_INIT;
     notify_usb_device_state_change(usb_device_state);
 }
 
 void usb_device_state_init(void) {
+#ifdef SUPERLUMI_ENABLE
+    superlumi_cancel_upload();
+#endif
     usb_device_state.configure_state = USB_DEVICE_STATE_INIT;
     notify_usb_device_state_change(usb_device_state);
 }

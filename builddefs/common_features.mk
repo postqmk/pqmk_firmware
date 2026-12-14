@@ -293,6 +293,37 @@ ifneq ($(strip $(WEAR_LEVELING_DRIVER)),none)
   endif
 endif
 
+SUPERLUMI_ENABLE ?= no
+VALID_SUPERLUMI_STORAGE_TYPES := none spi_flash
+ifeq ($(strip $(SUPERLUMI_ENABLE)), yes)
+    ifneq ($(strip $(RGB_MATRIX_ENABLE)), yes)
+        $(call CATASTROPHIC_ERROR,Invalid SUPERLUMI_ENABLE,SuperLumi needs RGB_MATRIX_ENABLE = yes)
+    endif
+    ifeq ($(strip $(PLATFORM_KEY)), avr)
+        $(call CATASTROPHIC_ERROR,Invalid SUPERLUMI_ENABLE,SuperLumi needs about 9.5 KB of flash and 8.6 KB of RAM; AVR keyboards don't have room)
+    endif
+    ifneq ($(filter STM32F0xx STM32L0xx,$(MCU_SERIES)),)
+        $(call CATASTROPHIC_ERROR,Invalid SUPERLUMI_ENABLE,SuperLumi needs about 8.6 KB of RAM; $(MCU_SERIES) keyboards don't have room next to QMK)
+    endif
+    SUPERLUMI_STORAGE ?= none
+    ifeq ($(filter $(SUPERLUMI_STORAGE),$(VALID_SUPERLUMI_STORAGE_TYPES)),)
+        $(call CATASTROPHIC_ERROR,Invalid SUPERLUMI_STORAGE,SUPERLUMI_STORAGE="$(SUPERLUMI_STORAGE)" is not a valid storage type)
+    endif
+    OPT_DEFS += -DSUPERLUMI_ENABLE
+    RAW_ENABLE := yes
+    COMMON_VPATH += $(QUANTUM_DIR)/superlumi
+    SRC += $(QUANTUM_DIR)/superlumi/superlumi_vm.c
+    SRC += $(QUANTUM_DIR)/superlumi/superlumi.c
+    ifeq ($(strip $(SUPERLUMI_STORAGE)), spi_flash)
+        OPT_DEFS += -DSUPERLUMI_STORAGE_SPI_FLASH
+        ifneq ($(filter-out none spi,$(strip $(FLASH_DRIVER))),)
+            $(call CATASTROPHIC_ERROR,Invalid SUPERLUMI_STORAGE,SUPERLUMI_STORAGE = spi_flash needs FLASH_DRIVER = spi; this keyboard has FLASH_DRIVER = $(FLASH_DRIVER))
+        endif
+        FLASH_DRIVER := spi
+        COMMON_VPATH += $(DRIVER_PATH)/wear_leveling
+    endif
+endif
+
 VALID_FLASH_DRIVER_TYPES := spi custom
 FLASH_DRIVER ?= none
 ifneq ($(strip $(FLASH_DRIVER)), none)

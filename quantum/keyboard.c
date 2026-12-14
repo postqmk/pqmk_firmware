@@ -60,6 +60,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #ifdef RGB_MATRIX_ENABLE
 #    include "rgb_matrix.h"
 #endif
+#ifdef SUPERLUMI_ENABLE
+#    include "superlumi.h"
+#endif
 #ifdef ENCODER_ENABLE
 #    include "encoder.h"
 #endif
@@ -638,6 +641,10 @@ static bool matrix_task(void) {
                 const bool key_pressed = current_row & col_mask;
 
                 if (process_keypress && !keypress_is_wakeup_key(row, col)) {
+#ifdef SUPERLUMI_ENABLE
+                    // A key answering a SuperLumi upload isn't typing: it goes neither to key processing nor the lighting
+                    if (superlumi_key_event(row, col, key_pressed)) continue;
+#endif
                     action_exec(MAKE_KEYEVENT(row, col, key_pressed));
                 }
 

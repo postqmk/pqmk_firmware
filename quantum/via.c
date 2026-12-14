@@ -37,6 +37,10 @@
 #include "version.h" // for QMK_BUILDDATE used in EEPROM magic
 #include "nvm_via.h"
 
+#ifdef SUPERLUMI_ENABLE
+#    include "superlumi.h"
+#endif
+
 #if defined(SECURE_ENABLE)
 #    include "secure.h"
 #endif
@@ -290,6 +294,13 @@ __attribute__((weak)) bool via_command_kb(uint8_t *data, uint8_t length) {
 void raw_hid_receive(uint8_t *data, uint8_t length) {
     uint8_t *command_id   = &(data[0]);
     uint8_t *command_data = &(data[1]);
+
+#ifdef SUPERLUMI_ENABLE
+    if (superlumi_raw_hid_receive(data, length)) {
+        raw_hid_send(data, length);
+        return;
+    }
+#endif
 
     // If via_command_kb() returns true, the command was fully
     // handled, including calling raw_hid_send()
