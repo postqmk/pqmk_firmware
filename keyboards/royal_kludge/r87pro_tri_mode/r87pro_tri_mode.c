@@ -764,6 +764,13 @@ void keyboard_post_init_kb(void) {
     eeconfig_read_kb_datablock(&kb_config, KB_CONFIG_OFFSET, sizeof(kb_config));
     rgb_record_init(kb_config.record_slot);
 
+    // A brightness saved before the maximum was lowered only gets clamped when it changes; clamp it now. Directly:
+    // rgb_matrix_sethsv() does nothing while the lighting is off.
+    if (rgb_matrix_config.hsv.v > RGB_MATRIX_MAXIMUM_BRIGHTNESS) {
+        rgb_matrix_config.hsv.v = RGB_MATRIX_MAXIMUM_BRIGHTNESS;
+        eeconfig_force_flush_rgb_matrix();
+    }
+
     linker_init(kb_config.bt_profile);
     // Pick the host before the first host_task(); the module is told once it has booted.
     connection_set_host_noeeprom(mode_switch_host(mode_switch_read()));

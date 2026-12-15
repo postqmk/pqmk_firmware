@@ -122,7 +122,7 @@
         },
         "default": {
             "speed": 204,
-            "val": 114
+            "val": 84
         },
         "driver": "ws2812",
         "layout": [
@@ -248,10 +248,10 @@
             {"x": 0, "y": 0, "flags": 0},
             {"x": 0, "y": 0, "flags": 0}
         ],
-        "max_brightness": 200,
+        "max_brightness": 140,
         "sleep": true,
         "speed_steps": 51,
-        "val_steps": 38
+        "val_steps": 28
     },
     "rgblight": {
         "animations": {
