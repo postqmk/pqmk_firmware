@@ -102,76 +102,66 @@ static void linker_send_keyboard(report_keyboard_t *report) {
     md_send_kb(wls_report_kb);
 }
 
+static bool nkro_has_key(const report_nkro_t *report, uint8_t usageid) {
+    return (usageid >> 3) < NKRO_REPORT_BITS && (report->bits[usageid >> 3] & (1 << (usageid & 7)));
+}
+
 /*
- * The module has no protocol flag, so NKRO is emulated: the first six keys are
- * sent in a boot keyboard report and only the overflow goes into the NKRO
- * report.
+ * The module has no protocol flag, so NKRO is emulated: the first six keys are sent in a boot keyboard report and only
+ * the overflow goes into the NKRO report. A key stays in the report it went into for as long as it's held: hosts like
+ * Linux apply each report's changes on their own, so a key moving from one report to the other would look released.
  */
 static void linker_send_nkro(report_nkro_t *report) {
     static report_keyboard_t temp_report_keyboard                 = {0};
-    uint8_t                  wls_report_nkro[MD_SND_CMD_NKRO_LEN] = {0};
+    static uint8_t           wls_report_nkro[MD_SND_CMD_NKRO_LEN] = {0};
 
     if (!linker_ready_to_send()) {
         return;
     }
 
     if (report != NULL) {
-        report_nkro_t temp_report_nkro = *report;
-        uint8_t       key_count        = 0;
+        temp_report_keyboard.mods = report->mods;
 
-        temp_report_keyboard.mods = temp_report_nkro.mods;
-        for (uint8_t i = 0; i < NKRO_REPORT_BITS; i++) {
-            key_count += __builtin_popcount(temp_report_nkro.bits[i]);
-        }
-
-        // Drop released keys from the boot report.
-        for (uint8_t i = 0; i < KEYBOARD_REPORT_KEYS && temp_report_keyboard.keys[i]; i++) {
-            uint8_t usageid = 0x00;
-            uint8_t n;
-
-            for (uint8_t c = 0; c < key_count; c++) {
-                for (n = 0; n < NKRO_REPORT_BITS && !temp_report_nkro.bits[n]; n++) {
-                }
-                usageid = (n << 3) | biton(temp_report_nkro.bits[n]);
-                del_key_bit(&temp_report_nkro, usageid);
-                if (usageid == temp_report_keyboard.keys[i]) {
-                    break;
-                }
-            }
-
-            if (usageid != temp_report_keyboard.keys[i]) {
+        // Drop released keys from both reports; held ones stay where they are, gaps and all
+        for (uint8_t i = 0; i < KEYBOARD_REPORT_KEYS; i++) {
+            if (temp_report_keyboard.keys[i] && !nkro_has_key(report, temp_report_keyboard.keys[i])) {
                 temp_report_keyboard.keys[i] = 0x00;
             }
         }
-
-        // Fill free boot report slots first, put the rest in the NKRO report.
-        temp_report_nkro = *report;
-
-        for (uint8_t i = 0; i < key_count; i++) {
-            uint8_t usageid;
-            uint8_t idx, n = 0;
-
-            for (n = 0; n < NKRO_REPORT_BITS && !temp_report_nkro.bits[n]; n++) {
+        for (uint8_t usageid = 0; usageid < MD_SND_CMD_NKRO_LEN * 8; usageid++) {
+            if (!nkro_has_key(report, usageid)) {
+                wls_report_nkro[usageid / 8] &= ~(1 << (usageid % 8));
             }
-            usageid = (n << 3) | biton(temp_report_nkro.bits[n]);
-            del_key_bit(&temp_report_nkro, usageid);
+        }
 
-            for (idx = 0; idx < KEYBOARD_REPORT_KEYS; idx++) {
-                if (temp_report_keyboard.keys[idx] == usageid) {
+        // Every newly held key goes into a free boot report slot, or the NKRO report when there is none
+        for (uint16_t usageid = 0; usageid < NKRO_REPORT_BITS * 8; usageid++) {
+            if (!nkro_has_key(report, usageid) || (usageid < MD_SND_CMD_NKRO_LEN * 8 && (wls_report_nkro[usageid / 8] & (1 << (usageid % 8))))) {
+                continue;
+            }
+            uint8_t free = KEYBOARD_REPORT_KEYS;
+            bool    in   = false;
+            for (uint8_t i = 0; i < KEYBOARD_REPORT_KEYS; i++) {
+                if (temp_report_keyboard.keys[i] == usageid) {
+                    in = true;
                     break;
                 }
-                if (temp_report_keyboard.keys[idx] == 0x00) {
-                    temp_report_keyboard.keys[idx] = usageid;
-                    break;
+                if (!temp_report_keyboard.keys[i] && free == KEYBOARD_REPORT_KEYS) {
+                    free = i;
                 }
             }
-
-            if (idx == KEYBOARD_REPORT_KEYS && (usageid < (MD_SND_CMD_NKRO_LEN * 8))) {
-                wls_report_nkro[usageid / 8] |= 0x01 << (usageid % 8);
+            if (in) {
+                continue;
+            }
+            if (free < KEYBOARD_REPORT_KEYS) {
+                temp_report_keyboard.keys[free] = usageid;
+            } else if (usageid < MD_SND_CMD_NKRO_LEN * 8) {
+                wls_report_nkro[usageid / 8] |= 1 << (usageid % 8);
             }
         }
     } else {
         memset(&temp_report_keyboard, 0, sizeof(temp_report_keyboard));
+        memset(wls_report_nkro, 0, sizeof(wls_report_nkro));
     }
 
     // Flush the queue so the boot report and the NKRO report arrive together.
