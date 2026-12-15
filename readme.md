@@ -16,6 +16,8 @@ PQMK is an independent project. It is not affiliated with or endorsed by the QMK
 - USB can be stopped while another host is active, so a keyboard on a cable can still use its radio;
 - on ChibiOS, USB suspend can be handled without blocking (`USB_SUSPEND_NONBLOCKING`), so the keyboard keeps running, and can switch to wireless, while the USB host sleeps.
 
+**Restarting in the bootloader from the computer.** For development, `RAW_HID_BOOTLOADER_ENABLE = yes` lets `pqmk bootloader` restart a running keyboard in its bootloader over raw HID, ready for flashing. See [Raw HID](docs/features/rawhid.md#restarting-in-the-bootloader).
+
 **Indicators with the lighting off.** With `RGB_MATRIX_INDICATORS_WHEN_DISABLED` (or the LED matrix equivalent), indicators such as battery and connection status stay visible when the per-key lighting is turned off.
 
 **Drivers and keyboards:**

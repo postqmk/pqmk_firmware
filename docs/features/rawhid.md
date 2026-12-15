@@ -21,6 +21,26 @@ By default, the HID Usage Page and Usage ID for the Raw HID interface are `0xFF6
 |`RAW_USAGE_PAGE`|`0xFF60`|The usage page of the Raw HID interface|
 |`RAW_USAGE_ID`  |`0x61`  |The usage ID of the Raw HID interface  |
 
+## Restarting in the Bootloader {#restarting-in-the-bootloader}
+
+For development, the keyboard can be restarted in its bootloader from the computer, so a new firmware can be flashed without reaching for the reset key. Add the following to your `rules.mk` (or pass `-e RAW_HID_BOOTLOADER_ENABLE=yes` to `pqmk compile` for one build):
+
+```make
+RAW_HID_BOOTLOADER_ENABLE = yes
+```
+
+Then run:
+
+```
+pqmk bootloader
+```
+
+With more than one keyboard connected, pick one with `--device VID:PID`, or with `--path` for identical keyboards. The keyboard answers a raw HID report starting with `0x0B` (VIA's `id_bootloader_jump`, which QMK's VIA support no longer implements), and restarts in its bootloader `RAW_HID_BOOTLOADER_DELAY` milliseconds later (default `200`), once the answer is on its way. It works with and without VIA, and before the keymap's own `raw_hid_receive()`, which then no longer sees reports starting with `0x0B`. On a keyboard with several connections, only the active one can ask, as the answer goes there. Restarting goes the same way as `QK_BOOT`, so keys are released and the keyboard's shutdown callbacks run first.
+
+::: warning
+Any program on the computer that can open the keyboard's raw HID interface can then restart it in its bootloader, and flash any firmware. Only turn this on for development.
+:::
+
 ## Sending Data to the Keyboard {#sending-data-to-the-keyboard}
 
 To send data to the keyboard, you must first find a library for communicating with HID devices in the programming language of your choice. Here are some examples:

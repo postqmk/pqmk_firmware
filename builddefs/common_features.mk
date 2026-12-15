@@ -683,6 +683,11 @@ ifeq ($(strip $(VIA_ENABLE)), yes)
     endif
 endif
 
+ifeq ($(strip $(RAW_HID_BOOTLOADER_ENABLE)), yes)
+    RAW_ENABLE := yes
+    OPT_DEFS += -DRAW_HID_BOOTLOADER_ENABLE
+endif
+
 ifeq ($(strip $(RAW_ENABLE)), yes)
     OPT_DEFS += -DRAW_ENABLE
     SRC += raw_hid.c

@@ -31,6 +31,25 @@ void raw_hid_receive(uint8_t *data, uint8_t length);
 void raw_hid_receive_from(host_driver_t *from, uint8_t *data, uint8_t length);
 
 /**
+ * \brief With RAW_HID_BOOTLOADER_ENABLE, a report starting with this restarts the keyboard in its bootloader: VIA's
+ * id_bootloader_jump, which QMK's VIA no longer implements.
+ */
+#define RAW_HID_BOOTLOADER_ID 0x0B
+
+#ifndef RAW_HID_BOOTLOADER_DELAY
+/**
+ * \brief How long the keyboard waits, in milliseconds, between answering that report and restarting: time for the
+ * answer to reach the computer, also through a wireless receiver.
+ */
+#    define RAW_HID_BOOTLOADER_DELAY 200
+#endif
+
+/**
+ * \brief With RAW_HID_BOOTLOADER_ENABLE, restarts the keyboard in its bootloader once a request for it has been answered.
+ */
+void raw_hid_bootloader_task(void);
+
+/**
  * \brief Send an HID report.
  *
  * \param data A pointer to the data to send. Must always be 32 bytes in length.

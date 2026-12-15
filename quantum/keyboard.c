@@ -156,6 +156,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #ifdef CONNECTION_ENABLE
 #    include "connection.h"
 #endif
+#ifdef RAW_HID_BOOTLOADER_ENABLE
+#    include "raw_hid.h"
+#endif
 #ifdef SEQUENCER_ENABLE
 #    include "sequencer.h"
 #endif
@@ -821,5 +824,9 @@ void keyboard_task(void) {
 
 #ifdef LOW_POWER_ENABLE
     low_power_task();
+#endif
+
+#ifdef RAW_HID_BOOTLOADER_ENABLE
+    raw_hid_bootloader_task();
 #endif
 }
