@@ -16,8 +16,8 @@
 #define USB_VBUS_PIN CHARGER_CABLE_PIN
 
 /* Connection mode switch: BT = (low, high), 2.4 GHz = (high, low), USB = (high, high) */
-#define MODE_SWITCH_BT_PIN C14
-#define MODE_SWITCH_2G4_PIN C15
+#define MODE_SWITCH_BT_PIN C15
+#define MODE_SWITCH_2G4_PIN C14
 
 /* Low power: sleep, then stop the MCU, after 5 minutes without input (not while USB is the active host) */
 #define LOW_POWER_STOP_TIMEOUT 300000
