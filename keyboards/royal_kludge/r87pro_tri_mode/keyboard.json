@@ -7,7 +7,10 @@
         "sample_interval": 1000
     },
     "bootloader": "wb32-dfu",
-    "debounce": 1,
+    "build": {
+        "debounce_type": "sym_eager_pk"
+    },
+    "debounce": 10,
     "diode_direction": "ROW2COL",
     "eeprom": {
         "driver": "wear_leveling",
