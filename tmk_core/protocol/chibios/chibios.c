@@ -83,6 +83,35 @@ static void chibios_disconnect(void) {
 }
 #endif
 
+#ifdef LOW_POWER_ENABLE
+#    include "low_power.h"
+
+host_driver_t chibios_driver;
+
+// Whether USB should be running: always, unless USB_STOP_WHEN_INACTIVE keeps it off the bus while another host is
+// active (chibios_connect() starts it when USB becomes active again).
+static bool usb_wanted(void) {
+#    if defined(CONNECTION_ENABLE) && defined(USB_STOP_WHEN_INACTIVE)
+    return host_get_active_driver() == &chibios_driver || connection_get_host_raw() == CONNECTION_HOST_AUTO;
+#    else
+    return true;
+#    endif
+}
+
+// The MCU only stops with USB as the active host when there's no cable (see low_power.c). USB stops first, and starts
+// afresh when the keyboard wakes, ready for the cable, unless another host became active meanwhile and USB isn't
+// wanted for it.
+static void chibios_low_power(uint8_t level) {
+    if (level >= LOW_POWER_STOP) {
+        if (USB_DRIVER.state != USB_STOP) {
+            stop_usb_driver(&USB_DRIVER);
+        }
+    } else if (USB_DRIVER.state == USB_STOP && usb_wanted()) {
+        restart_usb_driver(&USB_DRIVER);
+    }
+}
+#endif
+
 host_driver_t chibios_driver = {
     .keyboard_leds = usb_device_state_get_leds,
     .send_keyboard = send_keyboard,
@@ -99,6 +128,7 @@ host_driver_t chibios_driver = {
 #endif
 #if defined(LOW_POWER_ENABLE)
     .wake_host = usb_wake_host,
+    .low_power = chibios_low_power,
 #endif
 };
 

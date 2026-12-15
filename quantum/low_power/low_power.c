@@ -7,6 +7,7 @@
 #include "keyboard.h"
 #include "suspend.h"
 #include "timer.h"
+#include "usb_util.h"
 #ifdef SUPERLUMI_ENABLE
 #    include "superlumi.h"
 #endif
@@ -145,19 +146,21 @@ static bool input_since(uint32_t time) {
     return last_input_activity_elapsed() < timer_elapsed32(time);
 }
 
-// A configured USB host powers the keyboard, so sleeping on idle saves nothing.
+// A configured USB host powers the keyboard, so sleeping on idle saves nothing. Not without a cable, though. Check
+// this last: reading USB_VBUS_PIN takes a few microseconds.
 static bool powered_by_host(connection_host_t host) {
-    if (host != CONNECTION_HOST_USB) {
+    if (host != CONNECTION_HOST_USB || !usb_vbus_state()) {
         return false;
     }
     host_driver_t *driver = connection_get_host_driver(host);
     return driver && (!driver->is_connected || driver->is_connected());
 }
 
-// Whether to stop the MCU on idle. Never while USB is the active host: the keyboard is on a cable, and stopping
-// would take USB down with it.
+// Whether to stop the MCU on idle. Not while USB is the active host with a cable plugged in: stopping would take USB
+// down with it. Without a cable (usb_vbus_state(), from USB_VBUS_PIN), the keyboard runs on its battery like on a
+// wireless host; boards that can't tell say there's always a cable.
 static bool stop_on_idle(connection_host_t host) {
-    return deepest_level() >= LOW_POWER_STOP && LOW_POWER_STOP_TIMEOUT && !inhibitors && host != CONNECTION_HOST_USB && last_input_activity_elapsed() >= LOW_POWER_STOP_TIMEOUT;
+    return deepest_level() >= LOW_POWER_STOP && LOW_POWER_STOP_TIMEOUT && !inhibitors && last_input_activity_elapsed() >= LOW_POWER_STOP_TIMEOUT && (host != CONNECTION_HOST_USB || !usb_vbus_state());
 }
 
 // Tell the host that was active when the keyboard went to sleep about a new level.
@@ -278,7 +281,7 @@ static void active_task(connection_host_t host, bool host_asleep) {
     if (target == LOW_POWER_ACTIVE && !inhibitors) {
         if (host_asleep) {
             target = LOW_POWER_SLEEP;
-        } else if (LOW_POWER_SLEEP_TIMEOUT && !powered_by_host(host) && last_input_activity_elapsed() >= LOW_POWER_SLEEP_TIMEOUT) {
+        } else if (LOW_POWER_SLEEP_TIMEOUT && last_input_activity_elapsed() >= LOW_POWER_SLEEP_TIMEOUT && !powered_by_host(host)) {
             target = LOW_POWER_SLEEP;
         }
     }

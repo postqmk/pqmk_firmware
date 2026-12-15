@@ -11,6 +11,10 @@
 #define CHARGER_FULL_PIN A15 // high: battery charged
 #define WIN_LOCK_LED_PIN B8  // high: Win key lock indicator on
 
+/* The cable pin tells whether USB has power. The switch's USB position moves the battery to the charger, so the
+ * keyboard never runs on USB without a cable; this only keeps its view of USB accurate. */
+#define USB_VBUS_PIN CHARGER_CABLE_PIN
+
 /* Connection mode switch: BT = (low, high), 2.4 GHz = (high, low), USB = (high, high) */
 #define MODE_SWITCH_BT_PIN C14
 #define MODE_SWITCH_2G4_PIN C15

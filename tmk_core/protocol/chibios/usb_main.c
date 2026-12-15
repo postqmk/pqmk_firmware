@@ -403,9 +403,16 @@ void stop_usb_driver(USBDriver *usbp) {
 }
 
 #if defined(LOW_POWER_ENABLE)
+#    include "low_power.h"
+
 void usb_low_power_task(void) {
     static bool reported = false;
 
+    // Low power stops USB before the MCU stops (see chibios.c). That says nothing about the computer, and reporting
+    // it as resuming would wake the keyboard again.
+    if (USB_DRIVER.state == USB_STOP && low_power_get_level() >= LOW_POWER_STOP) {
+        return;
+    }
     bool suspended = USB_DRIVER.state == USB_SUSPENDED;
     if (suspended != reported) {
         reported = suspended;

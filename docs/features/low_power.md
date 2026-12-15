@@ -34,7 +34,7 @@ The keyboard goes to `LOW_POWER_SLEEP`:
 
 After `LOW_POWER_STOP_TIMEOUT` without input, it goes on to `LOW_POWER_STOP`.
 
-While the active host is USB and configured, the keyboard is powered by the computer, so it doesn't sleep on idle. It still sleeps when the computer suspends USB.
+While the active host is USB and configured, the keyboard is powered by the computer, so it doesn't sleep on idle. It still sleeps when the computer suspends USB. With `USB_VBUS_PIN`, a keyboard on the USB host without a cable runs on its battery, and sleeps and stops on idle like on a wireless host; QMK's USB driver stops before the MCU does, and starts again when it wakes. Make `USB_VBUS_PIN` a [wake pin](#wake-sources) on its rising edge too, or plugging the cable in won't wake a stopped MCU.
 
 Before stopping the MCU, QMK waits until the host the keyboard went to sleep on no longer reports being [busy](#hosts), for at most `LOW_POWER_BUSY_TIMEOUT`.
 

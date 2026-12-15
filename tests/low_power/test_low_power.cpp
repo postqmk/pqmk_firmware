@@ -58,6 +58,7 @@ char level_code(low_power_level_t level) {
 
 // A platform that can stop: each stop returns the next scripted pin.
 bool               stop_supported = false;
+bool               usb_cable      = true; // what usb_vbus_state() says
 std::vector<pin_t> armed;      // Pins armed for the current stop
 std::vector<pin_t> last_armed; // Pins armed for the last stop
 std::vector<pin_t> wake_script;
@@ -89,6 +90,10 @@ char wake_code(low_power_wake_t reason) {
 }
 
 } // namespace
+
+extern "C" bool usb_vbus_state(void) {
+    return usb_cable;
+}
 
 extern "C" void low_power_enter_user(low_power_level_t level) {
     events += level_code(level);
@@ -153,6 +158,7 @@ class LowPower : public TestFixture {
         dongle_wakes = 0;
         events.clear();
         stop_supported = false;
+        usb_cable      = true;
         armed.clear();
         last_armed.clear();
         wake_script.clear();
@@ -165,6 +171,7 @@ class LowPower : public TestFixture {
 
     void TearDown() override {
         NiceMock<TestDriver> driver;
+        usb_cable = true;
         connection_host_suspended(CONNECTION_HOST_USB, false);
         connection_host_suspended(CONNECTION_HOST_2P4GHZ, false);
         connection_set_host_noeeprom(CONNECTION_HOST_AUTO);
@@ -511,6 +518,22 @@ TEST_F(LowPower, NoStopOnUsb) {
     idle_for(LOW_POWER_STOP_TIMEOUT * 2);
     EXPECT_EQ(low_power_get_level(), LOW_POWER_SLEEP);
     EXPECT_EQ(stops, 0);
+}
+
+TEST_F(LowPower, StopsOnUsbWithoutCable) {
+    // The switch on USB but no cable: the keyboard runs on its battery, so it stops as on a wireless host
+    NiceMock<TestDriver> driver;
+    stop_supported = true;
+    usb_cable      = false;
+
+    connection_set_host_noeeprom(CONNECTION_HOST_USB);
+    idle_for(LOW_POWER_STOP_TIMEOUT - 10);
+    EXPECT_EQ(low_power_get_level(), LOW_POWER_SLEEP);
+    EXPECT_EQ(stops, 0);
+
+    idle_for(20);
+    EXPECT_EQ(low_power_get_level(), LOW_POWER_STOP);
+    EXPECT_GT(stops, 0);
 }
 
 TEST_F(LowPower, RequestStopWhileSleeping) {
