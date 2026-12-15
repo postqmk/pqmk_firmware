@@ -340,7 +340,9 @@ static void charger_task(void) {
     static uint32_t       report_timer  = 0;
     static debounce_t     cable         = {0};
     static debounce_t     full          = {0};
+    static bool           settling      = false; // waiting CHARGER_SETTLE_TIME after plugging in
     static uint32_t       plugged_in    = 0;
+    static bool           flashed       = false; // flashed since charging started
     static uint32_t       last_flash    = 0;
     static charge_state_t state         = CHARGE_IDLE;
     bool                  was_connected = cable_connected;
@@ -352,31 +354,33 @@ static void charger_task(void) {
     battery_full    = debounce(&full, gpio_read_pin(CHARGER_FULL_PIN), CHARGER_FULL_DEBOUNCE);
 
     if (!cable_connected) {
-        plugged_in = 0;
-        state      = CHARGE_IDLE;
+        settling = false;
+        state    = CHARGE_IDLE;
     } else if (!was_connected) {
-        plugged_in = timer_read32() | 1;
+        settling   = true;
+        plugged_in = timer_read32();
     }
 
     // Once the charger has settled after plugging in, flash the battery LEDs blue every CHARGING_FLASH_INTERVAL while
     // charging, then green when full. On USB green flashes once; on a wireless host, where the cable is only there to
     // charge, it repeats every CHARGING_FLASH_INTERVAL. Charging that restarts to top the battery up doesn't flash blue.
-    if (plugged_in && timer_elapsed32(plugged_in) >= CHARGER_SETTLE_TIME) {
-        plugged_in = 0;
-        state      = CHARGE_CHARGING;
-        last_flash = 0;
+    if (settling && timer_elapsed32(plugged_in) >= CHARGER_SETTLE_TIME) {
+        settling = false;
+        state    = CHARGE_CHARGING;
+        flashed  = false;
     }
     if (state == CHARGE_CHARGING) {
         if (battery_full) {
             state      = CHARGE_DONE;
-            last_flash = timer_read32() | 1;
+            last_flash = timer_read32();
             blink(LED_BATTERY, LED_BATTERY + 4, COLOR_BATTERY_FULL, 250, 3);
-        } else if (!last_flash || timer_elapsed32(last_flash) >= CHARGING_FLASH_INTERVAL) {
-            last_flash = timer_read32() | 1;
+        } else if (!flashed || timer_elapsed32(last_flash) >= CHARGING_FLASH_INTERVAL) {
+            flashed    = true;
+            last_flash = timer_read32();
             blink(LED_BATTERY, LED_BATTERY + 4, COLOR_CHARGING, 250, 3);
         }
     } else if (state == CHARGE_DONE && connection_get_host() != CONNECTION_HOST_USB && timer_elapsed32(last_flash) >= CHARGING_FLASH_INTERVAL) {
-        last_flash = timer_read32() | 1;
+        last_flash = timer_read32();
         blink(LED_BATTERY, LED_BATTERY + 4, COLOR_BATTERY_FULL, 250, 3);
     }
 
