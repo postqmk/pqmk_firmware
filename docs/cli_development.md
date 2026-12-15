@@ -188,7 +188,7 @@ cli.log.info('Reading from %s and writing to %s', cli.args.filename, cli.args.ou
 
 # Testing, and Linting, and Formatting (oh my!)
 
-We use nose2, flake8, and yapf to test, lint, and format code. You can use the `pytest` and `format-python` subcommands to run these tests:
+We use pytest, flake8, and yapf to test, lint, and format code. You can use the `pytest` and `format-python` subcommands to run these tests:
 
 ### Testing and Linting
 
@@ -220,7 +220,7 @@ If your PR does not include a comprehensive set of tests please add comments lik
 # TODO(unassigned/<your_github_username>): Write <unit|integration> tests
 ```
 
-We use [nose2](https://nose2.readthedocs.io/en/latest/getting_started.html) to run our tests. You can refer to the nose2 documentation for more details on what you can do in your test functions.
+We use [pytest](https://docs.pytest.org/) to run our tests. You can refer to the pytest documentation for more details on what you can do in your test functions, such as fixtures like `tmp_path`.
 
 ## Linting Details
 
