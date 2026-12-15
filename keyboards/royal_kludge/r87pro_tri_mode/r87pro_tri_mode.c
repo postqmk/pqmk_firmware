@@ -10,6 +10,7 @@
 #include "side_light.h"
 #include "linker.h"
 #include "low_power.h"
+#include "ws2812.h"
 
 // Default layers of the default keymap: Windows base on 0, macOS base on 2.
 #define MAC_BASE_LAYER 2
@@ -693,6 +694,37 @@ bool rgb_matrix_indicators_advanced_kb(uint8_t led_min, uint8_t led_max) {
 
 /* Power management */
 
+#define LED_POWER_OFF_DELAY 1000 // longer than any indicator's dark phase (reconnecting blinks every 500 ms)
+
+// The WS2812 driver's frame buffer, which ws2812.h doesn't declare.
+extern ws2812_led_t ws2812_leds[WS2812_LED_COUNT];
+
+// The LEDs draw power even when they're dark, so switch them off while every one of them is: backlight off, no
+// indicators, side light off. A short delay keeps the power on through dark moments in an effect.
+static void led_power_task(void) {
+    static bool     dark_before = false;
+    static uint32_t dark_since  = 0;
+
+    if (suspended) {
+        dark_before = false; // suspend_power_down_kb() switched it off, and suspend_wakeup_init_kb() switches it on
+        return;
+    }
+    bool dark = true;
+    for (uint8_t i = 0; i < WS2812_LED_COUNT && dark; i++) {
+        dark = !(ws2812_leds[i].r | ws2812_leds[i].g | ws2812_leds[i].b);
+    }
+    if (!dark) {
+        // The frame that lit up went to unpowered LEDs; the next one, a few milliseconds later, shows.
+        dark_before = false;
+        gpio_write_pin_high(LED_POWER_EN_PIN);
+    } else if (!dark_before) {
+        dark_before = true;
+        dark_since  = timer_read32();
+    } else if (timer_elapsed32(dark_since) >= LED_POWER_OFF_DELAY) {
+        gpio_write_pin_low(LED_POWER_EN_PIN);
+    }
+}
+
 void suspend_power_down_kb(void) {
     suspended = true;
     gpio_write_pin_low(LED_POWER_EN_PIN);
@@ -799,6 +831,7 @@ void housekeeping_task_kb(void) {
     battery_shutdown_task();
     reconnect_timeout_task();
     lock_led_task();
+    led_power_task();
 
     housekeeping_task_user();
 }
