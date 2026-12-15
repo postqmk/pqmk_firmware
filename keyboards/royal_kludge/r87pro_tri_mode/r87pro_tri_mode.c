@@ -28,7 +28,7 @@
 
 #define PAIR_HOLD_TIME 3000
 #define RESET_HOLD_TIME 3000
-#define RECONNECT_TIMEOUT 30000
+#define RECONNECT_TIMEOUT 30000 // also for pairing
 #define BATTERY_SHUTDOWN_DELAY 20000
 #define CABLE_DEBOUNCE 100
 #define CHARGER_FULL_DEBOUNCE 1000
@@ -236,6 +236,7 @@ static uint32_t pair_device(uint32_t trigger_time, void *cb_arg) {
     pair_token = INVALID_DEFERRED_TOKEN;
     if (mode_switch_allows(pair_host)) {
         connection_unpair(pair_host);
+        disconnected_since = 0; // pairing gets its own 30 seconds, not what's left of reconnecting
     }
     return 0;
 }
@@ -261,9 +262,10 @@ static void process_device_key(connection_host_t host, int8_t profile, keyrecord
     pair_token = defer_exec(PAIR_HOLD_TIME, pair_device, NULL);
 }
 
-// Give up reconnecting after a while and go to sleep.
+// Give up reconnecting or pairing after a while and go to sleep.
 static void reconnect_timeout_task(void) {
-    if (!linker_is_active() || *md_getp_state() != MD_STATE_DISCONNECTED || low_power_get_level() != LOW_POWER_ACTIVE) {
+    bool waiting = *md_getp_state() == MD_STATE_DISCONNECTED || linker_is_pairing();
+    if (!linker_is_active() || !waiting || low_power_get_level() != LOW_POWER_ACTIVE) {
         disconnected_since = 0;
         return;
     }
