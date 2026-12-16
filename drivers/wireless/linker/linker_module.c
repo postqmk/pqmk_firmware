@@ -145,7 +145,8 @@ static void md_receive_msg_task(void) {
             case 2: {
                 // ACK
                 if ((md_rev_payload[0] == MD_REV_CMD_ACK) && (md_rev_payload[1] == 0x0D) && (data == 0x0A)) {
-                    if (smsg_get_state() == smsg_state_busy) {
+                    // Also for a message that has only just timed out.
+                    if (smsg_get_state() == smsg_state_busy || smsg_get_state() == smsg_state_retry) {
                         smsg_set_state(smsg_state_replied);
                     }
                     data_count = 0;
@@ -276,8 +277,9 @@ void md_init(void) {
 }
 
 void md_main_task(void) {
-    md_send_pkt_task();
+    // Reading comes first: an acknowledgement that is already in must not be timed out by a late task.
     md_receive_msg_task();
+    md_send_pkt_task();
 }
 
 uint8_t *md_getp_state(void) {
