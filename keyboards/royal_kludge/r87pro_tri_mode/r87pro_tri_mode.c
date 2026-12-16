@@ -213,7 +213,6 @@ static void mode_switch_task(void) {
 }
 
 static uint32_t wireless_boot(uint32_t trigger_time, void *cb_arg) {
-    md_send_devctrl(MD_SND_CMD_DEVCTRL_FW_VERSION);
     // Let the module sleep after 30 minutes without a connection.
     md_send_devctrl(MD_SND_CMD_DEVCTRL_SLEEP_BT_EN);
     md_send_devctrl(MD_SND_CMD_DEVCTRL_SLEEP_2G4_EN);

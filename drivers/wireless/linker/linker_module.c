@@ -59,6 +59,11 @@
 #define USBCONCAT(a, b) a##b
 #define USBSTR(s) USBCONCAT(L, s)
 
+// md_send_manufacturer() and md_send_product() don't send what the module can't take. A name has to fit both as
+// UTF-16 and as plain text, so that it reaches every module.
+_Static_assert(sizeof(USBSTR(MD_DONGLE_MANUFACTURER)) <= MD_SND_CMD_MANUFACTURER_LEN && sizeof(MD_DONGLE_MANUFACTURER) - 1 <= MD_SND_CMD_MANUFACTURER_LEN, "MD_DONGLE_MANUFACTURER is too long: 22 characters at most");
+_Static_assert(sizeof(USBSTR(MD_DONGLE_PRODUCT)) <= MD_SND_CMD_PRODUCT_LEN && sizeof(MD_DONGLE_PRODUCT) - 1 <= MD_SND_CMD_PRODUCT_LEN, "MD_DONGLE_PRODUCT is too long: 22 characters at most");
+
 typedef struct {
     uint8_t state;
     uint8_t indicator;
@@ -437,10 +442,20 @@ void md_devs_change(uint8_t devs, bool reset) {
         } break;
         case DEVS_2G4: {
             md_send_devctrl(MD_SND_CMD_DEVCTRL_2G4);
+            if (!md_info.version) {
+                // Pairing needs it, and the module doesn't say while on USB.
+                md_send_devctrl(MD_SND_CMD_DEVCTRL_FW_VERSION);
+            }
             if (reset) {
-                // The dongle takes UTF-16 strings (module firmware v48 and later).
-                md_send_manufacturer((char *)USBSTR(MD_DONGLE_MANUFACTURER), sizeof(USBSTR(MD_DONGLE_MANUFACTURER)));
-                md_send_product((char *)USBSTR(MD_DONGLE_PRODUCT), sizeof(USBSTR(MD_DONGLE_PRODUCT)));
+                // The dongle's strings are UTF-16 from module firmware v48 on, and plain before that. While the
+                // version isn't known, the dongle keeps the strings it has.
+                if (md_info.version >= 48) {
+                    md_send_manufacturer((char *)USBSTR(MD_DONGLE_MANUFACTURER), sizeof(USBSTR(MD_DONGLE_MANUFACTURER)));
+                    md_send_product((char *)USBSTR(MD_DONGLE_PRODUCT), sizeof(USBSTR(MD_DONGLE_PRODUCT)));
+                } else if (md_info.version) {
+                    md_send_manufacturer((char *)MD_DONGLE_MANUFACTURER, strlen(MD_DONGLE_MANUFACTURER));
+                    md_send_product((char *)MD_DONGLE_PRODUCT, strlen(MD_DONGLE_PRODUCT));
+                }
                 md_send_vpid(VENDOR_ID, PRODUCT_ID);
                 md_send_devctrl(MD_SND_CMD_DEVCTRL_CLEAN);
                 md_send_devctrl(MD_SND_CMD_DEVCTRL_PAIR);

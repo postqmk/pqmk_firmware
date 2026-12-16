@@ -34,7 +34,7 @@
 #define MD_BT1_NAME "R87Pro"
 #define MD_BT2_NAME "R87Pro"
 #define MD_BT3_NAME "R87Pro"
-#define MD_DONGLE_MANUFACTURER "RK 2.4 GDongle"
+#define MD_DONGLE_PRODUCT "R87 Pro (2.4 GHz)"
 
 /* Battery */
 #define BATTERY_LOW_PERCENT 15

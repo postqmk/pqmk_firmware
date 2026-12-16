@@ -141,6 +141,8 @@ The module also measures the battery: with `BATTERY_DRIVER = custom`, return `*m
 |`MD_DONGLE_MANUFACTURER`  |`MANUFACTURER`             |Manufacturer string the dongle reports when paired|
 |`MD_DONGLE_PRODUCT`       |`PRODUCT " Dongle"`        |Product string the dongle reports when paired     |
 
+The dongle's strings can be 22 characters at most; a longer one fails the build. The dongle takes them on when it is paired.
+
 ## Bluetooth Known Supported Hardware
 
 Currently Bluetooth support is limited to AVR based chips. For Bluetooth 2.1, QMK has support for RN-42 modules. For more recent BLE protocols, currently only the Adafruit Bluefruit SPI Friend is directly supported. BLE is needed to connect to iOS devices. Note iOS does not support mouse input.
