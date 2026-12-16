@@ -146,7 +146,7 @@ The tick uses TIM2. A keyboard that needs TIM2 for something else has two option
 
 The timers are 16 bits wide, so the tick counter wraps every 6.5 seconds. `timer_read32()` extends it, as it does for other MCUs with 16-bit timers.
 
-`platform_low_power_stop()` pauses the tick while the MCU is stopped and switches the timer's clock back on afterwards, so time stands still during `LOW_POWER_STOP` and `LOW_POWER_OFF`, as it did with the periodic tick.
+`platform_low_power_stop()` pauses the tick while the MCU is stopped and switches the timer's clock back on afterwards, so time stands still while the MCU is stopped, as it did with the periodic tick.
 
 ## Open Questions {#open-questions}
 
