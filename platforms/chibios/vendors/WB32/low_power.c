@@ -67,8 +67,39 @@ static void wake_callback(void *arg) {
     EXTI->PR = 0xFFFFFFFF;
 }
 
-static void mcu_stop(void) {
+// The system tick is SysTick when it's periodic, and the timer chosen with WB32_ST_USE_TIMER when it's tickless. It
+// pauses while the MCU is stopped: a tick that became due would keep the MCU from stopping.
+#if OSAL_ST_MODE == OSAL_ST_MODE_FREERUNNING
+static void pause_tick(void) {
+    WB32_ST_TIM->CR1 &= ~TIM_CR1_CEN;
+}
+
+// Setting the clocks up again switched the timer's clock off; its registers, counter included, are kept.
+static void resume_tick(void) {
+#    if WB32_ST_USE_TIMER == 2
+    rccEnableTIM2();
+#    elif WB32_ST_USE_TIMER == 3
+    rccEnableTIM3();
+#    elif WB32_ST_USE_TIMER == 4
+    rccEnableTIM4();
+#    endif
+    WB32_ST_TIM->CR1 |= TIM_CR1_CEN;
+}
+#else
+static void pause_tick(void) {
     SysTick->CTRL &= ~SysTick_CTRL_ENABLE_Msk;
+}
+
+static void resume_tick(void) {
+    SysTick->CTRL |= SysTick_CTRL_ENABLE_Msk;
+}
+#endif
+
+static void mcu_stop(void) {
+    // A tick alarm that came due just before the pause stays pending and isn't cleared below: the timer still asserts
+    // it. __WFI() then returns at once, the alarm is served after the clocks are back, and the low power core, seeing
+    // a wake that no armed pin caused, stops again after LOW_POWER_CHECK_TIME.
+    pause_tick();
 
     // Pending interrupts would keep the chip from entering stop mode.
     EXTI->PR = 0x7FFFF;
@@ -90,7 +121,6 @@ static void mcu_stop(void) {
     post_stop_trim();
 
     SCB->SCR &= ~SCB_SCR_SLEEPDEEP_Msk;
-    SysTick->CTRL |= SysTick_CTRL_ENABLE_Msk;
 }
 
 static void restore_clocks(void) {
@@ -144,6 +174,8 @@ static void restore_clocks(void) {
 #if WB32_I2C_USE_I2C2
     rccEnableI2C2();
 #endif
+
+    resume_tick();
 }
 
 bool platform_low_power_stop_supported(void) {
