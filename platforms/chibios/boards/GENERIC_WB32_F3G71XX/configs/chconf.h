@@ -21,6 +21,13 @@
 
 #pragma once
 
-#define CH_CFG_ST_TIMEDELTA 0
+// Tickless at 10 kHz on a 16-bit timer: WB32_ST_USE_TIMER in mcuconf.h, TIM2 by default. A keyboard that needs a
+// periodic tick instead defines CH_CFG_ST_TIMEDELTA 0 in its own chconf.h.
+#ifndef CH_CFG_ST_FREQUENCY
+#    define CH_CFG_ST_FREQUENCY 10000
+#endif
+#if !defined(CH_CFG_ST_TIMEDELTA) || CH_CFG_ST_TIMEDELTA > 0
+#    define CH_CFG_ST_RESOLUTION 16
+#endif
 
 #include_next <chconf.h>
