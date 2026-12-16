@@ -17,7 +17,7 @@
 #endif
 
 #ifndef MD_SEND_PKT_RETRY
-#    define MD_SEND_PKT_RETRY 40
+#    define MD_SEND_PKT_RETRY 100
 #endif
 
 #ifndef MD_SEND_PKT_PAYLOAD_MAX
@@ -232,11 +232,11 @@ static void md_send_pkt_task(void) {
     switch (smsg_get_state()) {
         case smsg_state_busy: {
             if (sync_timer_elapsed32(smsg_timer) > (MD_SEND_PKT_TIMEOUT)) {
-                smsg_retry = 0;
                 smsg_set_state(smsg_state_retry);
             }
         } break;
         case smsg_state_retry: {
+            // Counted per message: one the module never acknowledges is given up on, and doesn't hold up the rest.
             if (++smsg_retry > MD_SEND_PKT_RETRY) {
                 smsg_retry = 0;
                 smsg_pop();
@@ -244,6 +244,7 @@ static void md_send_pkt_task(void) {
             smsg_set_state(smsg_state_free);
         } break;
         case smsg_state_replied: {
+            smsg_retry = 0;
             smsg_pop();
             smsg_set_state(smsg_state_free);
         } // fall through
