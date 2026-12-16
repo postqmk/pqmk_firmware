@@ -10,6 +10,11 @@
 #    include "uart.h"
 #endif
 
+// How long an NKRO report waits for the module to take what's queued before it, in milliseconds.
+#ifndef LINKER_FLUSH_TIME
+#    define LINKER_FLUSH_TIME 20
+#endif
+
 static uint8_t wls_devs      = DEVS_USB; // the device the module is switched to
 static uint8_t bt_profile    = 0;
 static bool    started       = false;
@@ -164,12 +169,17 @@ static void linker_send_nkro(report_nkro_t *report) {
         memset(wls_report_nkro, 0, sizeof(wls_report_nkro));
     }
 
-    // Flush the queue so the boot report and the NKRO report arrive together.
-    while (smsg_is_busy()) {
+    // Let the module take what's queued first: a macro sends its reports faster than the queue empties, and one
+    // that doesn't fit is lost. Not for long: nothing else runs meanwhile, and a module that doesn't answer mustn't
+    // hold the keyboard up.
+    for (uint32_t start = timer_read32(); smsg_is_busy() && timer_elapsed32(start) < LINKER_FLUSH_TIME;) {
         md_main_task();
     }
-    linker_send_keyboard(&temp_report_keyboard);
-    md_send_nkro(wls_report_nkro);
+    // The module may have disconnected meanwhile: the boot report and the NKRO report go together or not at all.
+    if (linker_ready_to_send()) {
+        md_send_kb((uint8_t *)&temp_report_keyboard);
+        md_send_nkro(wls_report_nkro);
+    }
 }
 
 static void linker_send_mouse(report_mouse_t *report) {
