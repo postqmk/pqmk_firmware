@@ -18,6 +18,8 @@ PQMK is an independent project. It is not affiliated with or endorsed by the QMK
 
 **Restarting in the bootloader from the computer.** For development, `RAW_HID_BOOTLOADER_ENABLE = yes` lets `pqmk bootloader` restart a running keyboard in its bootloader over raw HID, ready for flashing. See [Raw HID](docs/features/rawhid.md#restarting-in-the-bootloader).
 
+**A tickless system tick on WB32.** WB32 keyboards no longer spend about a quarter of their CPU time on a 100 kHz timer interrupt: the tick only interrupts when something is due. See [the low power documentation](docs/features/low_power.md#wb32-system-tick).
+
 **Indicators with the lighting off.** With `RGB_MATRIX_INDICATORS_WHEN_DISABLED` (or the LED matrix equivalent), indicators such as battery and connection status stay visible when the per-key lighting is turned off.
 
 **Drivers and keyboards:**

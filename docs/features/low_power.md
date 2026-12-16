@@ -135,6 +135,19 @@ A platform supports `LOW_POWER_STOP` and `LOW_POWER_OFF` by implementing `platfo
 |WB32    |`LOW_POWER_OFF`   |
 |Others  |`LOW_POWER_SLEEP` |
 
+### WB32 System Tick {#wb32-system-tick}
+
+WB32 keyboards run ChibiOS's system tick tickless: one of the MCU's timers interrupts only when something is due, instead of 100,000 times a second. On the R87 Pro the periodic tick took 23% of the CPU; the tickless one takes nothing measurable. Time has a resolution of 100 µs (`CH_CFG_ST_FREQUENCY 10000`). `wait_us()` doesn't depend on it.
+
+The tick uses TIM2. A keyboard that needs TIM2 for something else has two options:
+
+- move the tick to TIM3 or TIM4 by redefining `WB32_ST_USE_TIMER` as `3` or `4` in its `mcuconf.h`;
+- go back to a periodic tick, at 10 kHz, with `#define CH_CFG_ST_TIMEDELTA 0` in its own `chconf.h`, before the `#include_next <chconf.h>`.
+
+The timers are 16 bits wide, so the tick counter wraps every 6.5 seconds. `timer_read32()` extends it, as it does for other MCUs with 16-bit timers.
+
+`platform_low_power_stop()` pauses the tick while the MCU is stopped and switches the timer's clock back on afterwards, so time stands still during `LOW_POWER_STOP` and `LOW_POWER_OFF`, as it did with the periodic tick.
+
 ## Open Questions {#open-questions}
 
 - **Waking from `LOW_POWER_OFF`:** resume, as from `LOW_POWER_STOP`, or reset the MCU? Resetting is simpler and more robust after an empty battery, but loses unsaved state such as the active layer.
