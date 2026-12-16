@@ -181,7 +181,9 @@ static void md_receive_msg_task(void) {
                     len   = md_rev_payload[2];
                     pdata = &md_rev_payload[3];
 
-                    if (len == sizeof(md_raw_payload)) {
+                    // Only raw data from the computer was read as a whole packet: any other raw frame is three
+                    // bytes, with a previous packet still behind them.
+                    if (md_rev_payload[1] == MD_REV_CMD_RAW_OUT && len == sizeof(md_raw_payload)) {
                         memcpy(md_raw_payload, pdata, len);
                         md_receive_raw_cb(md_raw_payload, len);
                     }
