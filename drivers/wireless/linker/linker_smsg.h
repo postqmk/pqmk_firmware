@@ -6,6 +6,11 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+// The longest message the queue takes; smsg_peek() copies up to this many bytes.
+#ifndef SMSG_PAYLOAD_LEN
+#    define SMSG_PAYLOAD_LEN 50
+#endif
+
 typedef enum { smsg_state_free = 0, smsg_state_busy, smsg_state_retry, smsg_state_replied } smsg_states_t;
 
 void          smsg_init(void);

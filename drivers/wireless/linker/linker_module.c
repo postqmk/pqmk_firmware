@@ -66,7 +66,7 @@ typedef struct {
     uint8_t bat;
 } md_info_t;
 
-static uint8_t md_pkt_payload[MD_SEND_PKT_PAYLOAD_MAX] = {0};
+static uint8_t md_pkt_payload[SMSG_PAYLOAD_LEN]        = {0}; // any queued message
 static uint8_t md_rev_payload[MD_SEND_PKT_PAYLOAD_MAX] = {0};
 static uint8_t md_raw_payload[MD_RAW_SIZE]             = {0};
 
