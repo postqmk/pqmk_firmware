@@ -215,16 +215,12 @@ static void linker_send_extra(report_extra_t *report) {
 
     uint16_t usage = report->usage;
 
-    switch (usage) {
-        case SYSTEM_POWER_DOWN:
-        case SYSTEM_SLEEP:
-        case SYSTEM_WAKE_UP:
-            usage = 0x01 << (usage - SYSTEM_POWER_DOWN);
-            md_send_system((uint8_t *)&usage);
-            break;
-        default:
-            md_send_consumer((uint8_t *)&usage);
-            break;
+    if (report->report_id == REPORT_ID_SYSTEM) {
+        // One bit per key the module knows, and none for a release.
+        uint8_t keys = usage >= SYSTEM_POWER_DOWN && usage <= SYSTEM_WAKE_UP ? 1 << (usage - SYSTEM_POWER_DOWN) : 0;
+        md_send_system(&keys);
+    } else {
+        md_send_consumer((uint8_t *)&usage);
     }
 }
 
