@@ -224,8 +224,13 @@ static void linker_send_extra(report_extra_t *report) {
     }
 }
 
-static bool linker_is_connected(void) {
-    return *md_getp_state() == MD_STATE_CONNECTED;
+// The module is connected to one device at a time: only the host it's switched to can be the connected one.
+static bool bt_is_connected(void) {
+    return linker_host() == CONNECTION_HOST_BLUETOOTH && *md_getp_state() == MD_STATE_CONNECTED;
+}
+
+static bool p2g4_is_connected(void) {
+    return linker_host() == CONNECTION_HOST_2P4GHZ && *md_getp_state() == MD_STATE_CONNECTED;
 }
 
 // The module takes NKRO reports regardless of the USB protocol.
@@ -287,7 +292,7 @@ static host_driver_t bt_driver = {
     .send_mouse    = linker_send_mouse,
     .send_extra    = linker_send_extra,
     // No raw HID: the module's Bluetooth HID descriptor has no raw interface.
-    .is_connected  = linker_is_connected,
+    .is_connected  = bt_is_connected,
     .can_send_nkro = linker_can_send_nkro,
     .connect       = bt_connect,
     .disconnect    = linker_disconnect,
@@ -307,7 +312,7 @@ static host_driver_t p2g4_driver = {
 #ifdef RAW_ENABLE
     .send_raw_hid = linker_send_raw_hid,
 #endif
-    .is_connected  = linker_is_connected,
+    .is_connected  = p2g4_is_connected,
     .can_send_nkro = linker_can_send_nkro,
     .connect       = p2g4_connect,
     .disconnect    = linker_disconnect,
