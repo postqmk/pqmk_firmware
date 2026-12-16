@@ -104,7 +104,7 @@ The driver registers two [connection hosts](#connection-hosts):
 - **Bluetooth**, with one [profile](#profiles) per device the module remembers.
 - **2.4 GHz**, for the module's dongle.
 
-Both hosts support unpairing. Raw HID (e.g. VIA) works over the 2.4 GHz dongle too, but not over Bluetooth, because the module's Bluetooth HID descriptor has no raw interface. The module goes idle when neither host is active.
+Both hosts support unpairing, each while it is the active host: the module can only pair the device it is switched to, so unpairing the other host does nothing. Raw HID (e.g. VIA) works over the 2.4 GHz dongle too, but not over Bluetooth, because the module's Bluetooth HID descriptor has no raw interface. The module goes idle when neither host is active.
 
 The keyboard drives the module:
 

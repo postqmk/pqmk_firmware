@@ -263,8 +263,12 @@ static void bt_set_profile(uint8_t profile) {
     linker_bt_profile_changed_kb(profile);
 }
 
+// Pairing switches the module to the device, so only the host it's on can be paired anew: unpairing the other one
+// would take the module away from under the connection.
 static void bt_unpair(void) {
-    linker_switch(DEVS_BT1 + bt_profile, true);
+    if (linker_host() == CONNECTION_HOST_BLUETOOTH) {
+        linker_switch(DEVS_BT1 + bt_profile, true);
+    }
 }
 
 /* 2.4 GHz dongle */
@@ -274,7 +278,9 @@ static void p2g4_connect(void) {
 }
 
 static void p2g4_unpair(void) {
-    linker_switch(DEVS_2G4, true);
+    if (linker_host() == CONNECTION_HOST_2P4GHZ) {
+        linker_switch(DEVS_2G4, true);
+    }
 }
 
 // Both hosts send through the module, which knows which device it's switched to.
