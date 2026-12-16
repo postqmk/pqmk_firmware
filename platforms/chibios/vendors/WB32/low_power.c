@@ -226,8 +226,12 @@ pin_t platform_low_power_stop(void) {
     chSysUnlock();
 
     chSysDisable();
-    mcu_stop();
-    restore_clocks();
+    // A pin that changed while the others were still being armed has had its interrupt already, and that switched
+    // the wake-up interrupts off again: stopping now would have nothing left to end it.
+    if (woken_pin == NO_PIN) {
+        mcu_stop();
+        restore_clocks();
+    }
     chSysEnable(); // The wake-up interrupt runs here.
 
     chSysLock();
