@@ -149,6 +149,12 @@ static void md_receive_msg_task(void) {
 
                 // raw data
                 if ((md_rev_payload[0] == MD_REV_CMD_RAW) && (md_rev_payload[1] == MD_REV_CMD_RAW_OUT)) {
+                    // The length comes off the wire. A damaged one must not run past md_rev_payload, and raw
+                    // data of any other size is dropped below anyway.
+                    if (data != MD_RAW_SIZE) {
+                        data_count = 0;
+                        continue;
+                    }
                     md_rev_payload[data_count++] = data;
                     data_remain                  = data + 1;
                     continue;
