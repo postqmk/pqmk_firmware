@@ -264,7 +264,7 @@ static void process_device_key(connection_host_t host, int8_t profile, keyrecord
 
 // Give up reconnecting or pairing after a while and go to sleep.
 static void reconnect_timeout_task(void) {
-    bool waiting = *md_getp_state() == MD_STATE_DISCONNECTED || linker_is_pairing();
+    bool waiting = *md_getp_state() == MD_STATE_DISCONNECTED || *md_getp_state() == MD_STATE_REJECT || linker_is_pairing();
     if (!linker_is_active() || !waiting || low_power_get_level() != LOW_POWER_ACTIVE) {
         disconnected_since = 0;
         return;
