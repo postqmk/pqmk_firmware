@@ -384,7 +384,8 @@ static void charger_task(void) {
         blink(LED_BATTERY, LED_BATTERY + 4, COLOR_BATTERY_FULL, 250, 3);
     }
 
-    if (!report_timer || timer_elapsed32(report_timer) > 1000) {
+    // The module stops answering once it's told the keyboard is on USB, and nothing would get through.
+    if (connection_get_host() != CONNECTION_HOST_USB && (!report_timer || timer_elapsed32(report_timer) > 1000)) {
         report_timer = timer_read32();
         if (!cable_connected) {
             md_send_devctrl(MD_SND_CMD_DEVCTRL_CHARGING_STOP);
