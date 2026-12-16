@@ -5,6 +5,7 @@
 #include "low_power.h"
 #include "connection.h"
 #include "keyboard.h"
+#include "matrix.h"
 #include "suspend.h"
 #include "timer.h"
 #include "usb_util.h"
@@ -144,6 +145,20 @@ static low_power_level_t supported_level(low_power_level_t wanted) {
 // Whether there was input after a point in time.
 static bool input_since(uint32_t time) {
     return last_input_activity_elapsed() < timer_elapsed32(time);
+}
+
+// Whether a key went down after a point in time. A release alone doesn't count: the key that asked for a stop is
+// let go of after it.
+static bool key_pressed_since(uint32_t time) {
+    if (last_matrix_activity_elapsed() >= timer_elapsed32(time)) {
+        return false;
+    }
+    for (uint8_t row = 0; row < MATRIX_ROWS; row++) {
+        if (matrix_get_row(row)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // A configured USB host powers the keyboard, so sleeping on idle saves nothing. Not without a cable, though. Check
@@ -423,6 +438,13 @@ static void stop_task(connection_host_t host, bool host_asleep) {
         }
         checking  = false;
         stop_time = timer_read32();
+    }
+
+    // A key that went down while waiting for the host would be down when the pins are armed, and a key that is
+    // down can't wake the MCU.
+    if (level == LOW_POWER_STOP && key_pressed_since(stop_time)) {
+        leave_stop(LOW_POWER_WAKE_MATRIX);
+        return;
     }
 
     // Let the host finish what it's doing, e.g. messages to a module.

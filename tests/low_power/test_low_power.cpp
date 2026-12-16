@@ -59,8 +59,8 @@ char level_code(low_power_level_t level) {
 // A platform that can stop: each stop returns the next scripted pin.
 bool               stop_supported = false;
 bool               usb_cable      = true; // what usb_vbus_state() says
-std::vector<pin_t> armed;      // Pins armed for the current stop
-std::vector<pin_t> last_armed; // Pins armed for the last stop
+std::vector<pin_t> armed;                 // Pins armed for the current stop
+std::vector<pin_t> last_armed;            // Pins armed for the last stop
 std::vector<pin_t> wake_script;
 int                stops        = 0;
 bool               check_result = true;
@@ -644,6 +644,54 @@ TEST_F(LowPower, BusyHostDelaysStopForAWhileOnly) {
 
     idle_for(10);
     EXPECT_GT(stops, 0);
+}
+
+TEST_F(LowPower, KeyWhileHostIsBusyWakes) {
+    NiceMock<TestDriver> driver;
+    auto                 key = KeymapKey(0, 0, 0, KC_A);
+    set_keymap({key});
+    stop_supported = true;
+    dongle_busy    = true;
+
+    connection_set_host_noeeprom(CONNECTION_HOST_2P4GHZ);
+    low_power_request(LOW_POWER_STOP);
+    idle_for(10);
+    ASSERT_EQ(low_power_get_level(), LOW_POWER_STOP);
+
+    // Stopping now would arm the pins with the key down, and a key that is down can't wake the MCU.
+    key.press();
+    dongle_busy = false;
+    idle_for(2);
+    EXPECT_EQ(low_power_get_level(), LOW_POWER_ACTIVE);
+    EXPECT_EQ(stops, 0);
+
+    key.release();
+    run_one_scan_loop();
+}
+
+TEST_F(LowPower, ReleaseWhileHostIsBusyDoesntWake) {
+    NiceMock<TestDriver> driver;
+    auto                 key = KeymapKey(0, 0, 0, KC_A);
+    set_keymap({key});
+    stop_supported = true;
+    dongle_busy    = true;
+
+    // Like a key that asks for the stop and is let go of while the host finishes.
+    connection_set_host_noeeprom(CONNECTION_HOST_2P4GHZ);
+    key.press();
+    idle_for(10);
+    low_power_request(LOW_POWER_STOP);
+    idle_for(10);
+    ASSERT_EQ(low_power_get_level(), LOW_POWER_STOP);
+
+    key.release();
+    idle_for(10);
+    EXPECT_EQ(low_power_get_level(), LOW_POWER_STOP);
+    EXPECT_EQ(stops, 0);
+
+    dongle_busy = false;
+    run_one_scan_loop();
+    EXPECT_EQ(stops, 1);
 }
 
 TEST_F(LowPower, HostIsToldAboutLevels) {
