@@ -142,7 +142,10 @@ void rgb_matrix_reload_from_eeprom(void) {
     eeconfig_init_rgb_matrix();
     eeconfig_debug_rgb_matrix(); // display current eeprom values
     if (rgb_matrix_config.enable) {
-        rgb_matrix_mode_noeeprom(rgb_matrix_config.mode);
+        if (!rgb_matrix_config.mode) {
+            rgb_matrix_config.mode = 1;
+        }
+        rgb_task_state = STARTING;
     }
 }
 
@@ -255,7 +258,7 @@ void rgb_matrix_handle_key_event(uint8_t row, uint8_t col, bool pressed) {
     if (pressed)
 #    endif // defined(RGB_MATRIX_KEYRELEASES)
     {
-        if (rgb_matrix_config.mode == RGB_MATRIX_TYPING_HEATMAP) {
+        if (rgb_matrix_get_mode() == RGB_MATRIX_TYPING_HEATMAP) {
             process_rgb_matrix_typing_heatmap(row, col);
         }
     }
@@ -364,7 +367,7 @@ static void rgb_task_start(void) {
                              false;
 
     // Set effect to be renedered
-    rgb_current_effect = suspend_backlight || !rgb_matrix_config.enable ? 0 : rgb_matrix_config.mode;
+    rgb_current_effect = suspend_backlight || !rgb_matrix_config.enable ? 0 : rgb_matrix_get_mode();
 #ifdef RGB_MATRIX_INDICATORS_WHEN_DISABLED
     // Indicators stay on while the matrix is disabled, but not while it's suspended or timed out.
     rgb_render_indicators = !suspend_backlight;
@@ -707,11 +710,14 @@ void rgb_matrix_mode(uint8_t mode) {
 }
 
 uint8_t rgb_matrix_get_mode(void) {
-    return rgb_matrix_config.mode;
+    // Another build may have more effects. Keep its saved ID even when
+    // unrelated changes (e.g. brightness) flush the entire config to EEPROM.
+    uint8_t mode = rgb_matrix_config.mode;
+    return mode < RGB_MATRIX_EFFECT_MAX ? mode : RGB_MATRIX_DEFAULT_MODE;
 }
 
 void rgb_matrix_step_helper(bool write_to_eeprom) {
-    uint8_t mode = rgb_matrix_config.mode + 1;
+    uint8_t mode = rgb_matrix_get_mode() + 1;
     rgb_matrix_mode_eeprom_helper((mode < RGB_MATRIX_EFFECT_MAX) ? mode : 1, write_to_eeprom);
 }
 void rgb_matrix_step_noeeprom(void) {
@@ -722,7 +728,7 @@ void rgb_matrix_step(void) {
 }
 
 void rgb_matrix_step_reverse_helper(bool write_to_eeprom) {
-    uint8_t mode = rgb_matrix_config.mode - 1;
+    uint8_t mode = rgb_matrix_get_mode() - 1;
     rgb_matrix_mode_eeprom_helper((mode < 1) ? RGB_MATRIX_EFFECT_MAX - 1 : mode, write_to_eeprom);
 }
 void rgb_matrix_step_reverse_noeeprom(void) {
