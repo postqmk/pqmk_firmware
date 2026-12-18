@@ -14,7 +14,7 @@
 #define NUC126_LSE_ENABLED FALSE
 #define NUC126_PLL_ENABLED FALSE
 
-/* Keep CONFIG out of the image. Only the guarded SF migration may update it. */
+/* Keep CONFIG out of the image. Only the guarded One 3 migration may update it. */
 #define NUC126_CONFIG_ENABLED FALSE
 
 #define NUC126_USB_USE_USB1 TRUE

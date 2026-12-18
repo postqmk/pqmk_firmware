@@ -4,9 +4,6 @@
         "pid": "0x0877",
         "device_version": "0.7.6"
     },
-    "features": {
-        "mousekey": true
-    },
     "rgb_matrix": {
         "led_count": 67
     },

@@ -7,6 +7,5 @@ EEPROM_DRIVER = wear_leveling
 WEAR_LEVELING_DRIVER = custom
 LTO_ENABLE = yes
 
-# Application requests use 3233:5310. Override for the D+L cold-start ID.
-NU_ISP_DEVICE ?= 3233:5310
-PROGRAM_CMD = nu-isp-cli -v $(NU_ISP_DEVICE) flash $(BUILD_DIR)/$(TARGET).bin
+# Only models with a verified application-to-loader ID supply a default.
+PROGRAM_CMD = $(if $(strip $(NU_ISP_DEVICE)),nu-isp-cli -v $(NU_ISP_DEVICE) flash $(BUILD_DIR)/$(TARGET).bin,echo 'Set NU_ISP_DEVICE to the verified LDROM VID:PID for this board' >&2 && false)

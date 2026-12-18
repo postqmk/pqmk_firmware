@@ -9,23 +9,19 @@
 #include "rgb.h"
 #include "flash_layout.h"
 
-#ifdef ONE3_DATA_FLASH
 static uint32_t store_base;
-#    define EEPROM_START (store_base + DUCKY_EEPROM_OFFSET)
-#    define OWNER (store_base + DUCKY_OWNER_OFFSET)
-#    define STORE_READY 0x59444152u // RADY
-#    define SCRIPT_DONE 0x454e4f44u
-#    define MARKER (store_base + DUCKY_RESERVED - DUCKY_PAGE)
-_Static_assert(WEAR_LEVELING_BACKING_SIZE == 6 * DUCKY_PAGE && WEAR_LEVELING_LOGICAL_SIZE == 1536, "CSF1 geometry changed");
+#define EEPROM_START (store_base + DUCKY_EEPROM_OFFSET)
+#define OWNER (store_base + DUCKY_OWNER_OFFSET)
+#define STORE_READY 0x59444152u // RADY
+#define SCRIPT_DONE 0x454e4f44u
+#define MARKER (store_base + DUCKY_RESERVED - DUCKY_PAGE)
+// Import the previous APROM log only with the same per-model geometry.
+_Static_assert((ONE3_LEGACY_ID == 0x31465343u && WEAR_LEVELING_LOGICAL_SIZE == 1536) ||
+               (ONE3_LEGACY_ID == 0x314c4643u && WEAR_LEVELING_LOGICAL_SIZE == 1280), "Legacy EEPROM geometry changed");
+_Static_assert(WEAR_LEVELING_BACKING_SIZE == 8 * WEAR_LEVELING_LOGICAL_SIZE, "Legacy log size changed");
 _Static_assert(DUCKY_OWNER_OFFSET + DUCKY_PAGE < DUCKY_RESERVED, "Marker overlap");
-#    ifdef SUPERLUMI_ENABLE
+#ifdef SUPERLUMI_ENABLE
 _Static_assert((DUCKY_META_A + 1) * DUCKY_PAGE <= DUCKY_EEPROM_OFFSET && DUCKY_EEPROM_OFFSET + WEAR_LEVELING_BACKING_SIZE <= DUCKY_DATA_A * DUCKY_PAGE, "Script overlap");
-#    endif
-#else
-#    define store_base DUCKY_OLD_AREA
-#    define EEPROM_START (store_base + DUCKY_PAGE)
-#    define MARKER (DUCKY_SG_SIZE - DUCKY_PAGE)
-_Static_assert(WEAR_LEVELING_BACKING_SIZE % DUCKY_PAGE == 0 && WEAR_LEVELING_BACKING_SIZE <= 7 * DUCKY_PAGE, "Script overlap");
 #endif
 #define EEPROM_END (EEPROM_START + WEAR_LEVELING_BACKING_SIZE)
 #define WORD(a) (*(const volatile uint32_t *)(a))
@@ -71,11 +67,10 @@ static bool enable_isp(uint32_t flags) {
     return (FMC->ISPCTL & 0x7fu) == flags;
 }
 
-#ifdef ONE3_DATA_FLASH
-#    define CONFIG0_ADDR 0x300000u
-#    define CONFIG1_ADDR (CONFIG0_ADDR + 4)
-#    define CONFIG0_DUCKY 0xf7ffff7cu
-#    define CONFIG_FLAGS (FMC_ISPCTL_ISPEN_Msk | FMC_ISPCTL_CFGUEN_Msk)
+#define CONFIG0_ADDR 0x300000u
+#define CONFIG1_ADDR (CONFIG0_ADDR + 4)
+#define CONFIG0_DUCKY 0xf7ffff7cu
+#define CONFIG_FLAGS (FMC_ISPCTL_ISPEN_Msk | FMC_ISPCTL_CFGUEN_Msk)
 extern uint8_t  _settings_start;
 static uint32_t pending_base;
 
@@ -174,26 +169,6 @@ static bool partition(bool commit) {
 static bool recognized(void) {
     return store_base && flash_size() == store_base + DUCKY_RESERVED;
 }
-#else
-// DFBA is latched at reset. Read it with the FMC clock active, once.
-static bool recognized(void) {
-    static bool known;
-    if (known) return true;
-    if (SYS->PDID != 0x01205212u) return false;
-    ATOMIC_BLOCK_RESTORESTATE {
-        if (unlock_registers()) {
-            uint32_t clocks = CLK->AHBCLK;
-            CLK->AHBCLK     = clocks | CLK_AHBCLK_ISPCKEN_Msk;
-            uint32_t base   = FMC->DFBA;
-            known           = base == 0x30800u || base == 0x32800u || base == 0x33200u;
-            CLK->AHBCLK     = clocks;
-            SYS->REGLCTL    = 0;
-        }
-    }
-    return known;
-}
-
-#endif
 
 static bool script_page(uint32_t addr) {
 #ifdef SUPERLUMI_ENABLE
@@ -210,17 +185,12 @@ static bool transaction(uint32_t cmd, uint32_t addr, uint32_t word, bool loader)
     if (cmd == ERASE && (addr % DUCKY_PAGE)) return false;
     if (loader) {
         if (addr != MARKER || (cmd == PROGRAM && word != ONE3_LDROM_REQUEST)) return false;
-#ifdef ONE3_DATA_FLASH
     } else if (pending_base) {
         return false;
     } else if (addr == OWNER) {
         if (owned || (cmd == PROGRAM && word != ONE3_STORE_ID)) return false;
     } else if (addr == OWNER + 4 || addr == OWNER + 8) {
         if (!owned || failed || cmd != PROGRAM || word != (addr == OWNER + 4 ? STORE_READY : SCRIPT_DONE)) return false;
-#else
-    } else if (addr == store_base) {
-        if (cmd != PROGRAM || word != ONE3_STORE_ID || WORD(addr) != UINT32_MAX) return false;
-#endif
     } else if (!owned || failed || !((addr >= EEPROM_START && addr < EEPROM_END) || script_page(addr))) {
         return false;
     }
@@ -246,10 +216,9 @@ bool ducky_partition_failed(void) {
     return failed || !owned;
 }
 
-#ifdef ONE3_DATA_FLASH
 static bool legacy_store(void) {
     // Short-circuit before accessing the old SG-only APROM range.
-    return store_base == DUCKY_SG_SIZE - DUCKY_RESERVED && WORD(DUCKY_OLD_AREA) == DUCKY_LEGACY_ID && blank(DUCKY_OLD_AREA + 4, DUCKY_OLD_AREA + DUCKY_PAGE);
+    return store_base == DUCKY_SG_SIZE - DUCKY_RESERVED && WORD(DUCKY_OLD_AREA) == ONE3_LEGACY_ID && blank(DUCKY_OLD_AREA + 4, DUCKY_OLD_AREA + DUCKY_PAGE);
 }
 
 bool ducky_script_import_pending(void) {
@@ -260,7 +229,7 @@ bool ducky_script_import_done(void) {
     return transaction(PROGRAM, OWNER + 8, SCRIPT_DONE, false);
 }
 
-// The old CSF1 source is never modified. Copy the entire log (including
+// The old APROM source is never modified. Copy the entire log (including
 // the consolidated checksum) before committing, so a reset can retry.
 static bool prepare_store(void) {
     if (!claimable(store_base)) return false;
@@ -281,25 +250,16 @@ static bool prepare_store(void) {
     }
     return transaction(PROGRAM, OWNER + 4, STORE_READY, false);
 }
-#endif
 
 bool backing_store_init(void) {
-#ifdef ONE3_DATA_FLASH
     if (!partition(false) || pending_base) return false;
-    owned = prepare_store();
-#else
-    if (!recognized()) return false;
-#    ifdef ONE3_CLEAR_STALE_REQUEST
+#ifdef ONE3_CLEAR_STALE_REQUEST
     // Some full-size loaders return to APROM without consuming our request.
     if (WORD(MARKER) == ONE3_LDROM_REQUEST && blank(MARKER + 4, MARKER + DUCKY_PAGE)) {
         if (!transaction(ERASE, MARKER, 0, true)) return false;
     }
-#    endif
-    if (WORD(store_base) == UINT32_MAX && blank(store_base, EEPROM_END)) {
-        if (!transaction(PROGRAM, store_base, ONE3_STORE_ID, false)) return false;
-    }
-    owned = WORD(store_base) == ONE3_STORE_ID && blank(store_base + 4, EEPROM_START);
 #endif
+    owned = prepare_store();
     return owned;
 }
 
@@ -354,11 +314,9 @@ bool ducky_script_flash_erase(uint32_t addr) {
 
 static bool started;
 void        keyboard_post_init_kb(void) {
-#ifdef ONE3_DATA_FLASH
     // Allow Esc Bootmagic to run before any CONFIG erase. A successful
     // migration resets the chip. On failure keep the RAM-only session.
     if (pending_base && !failed && !partition(true)) failed = true;
-#endif
     started = true;
 #ifdef NKRO_ENABLE
     // Magic keys (including Win lock) reload the whole keymap config.
@@ -395,9 +353,7 @@ void bootloader_jump(void) {
         // Runtime QK_BOOT has already shut down the keyboard. If Bootmagic
         // returns, defer any pending CONFIG migration until a normal boot.
         if (started) NVIC_SystemReset();
-#ifdef ONE3_DATA_FLASH
         if (pending_base) failed = true;
-#endif
         return;
     }
     usbDisconnectBus(&USBD1);

@@ -18,12 +18,12 @@
  * PQMK modified 2026-12-17: limit the application to 66 KiB on both parts.
  * PQMK modified 2026-12-18: export _settings_start for the flash layout check.
  *
- * One 3 SF, common SE and SG application limit.
+ * One 3, common SE and SG application limit.
  * 128 or 256 KiB flash, 20 KiB RAM
  */
 MEMORY
 {
-    flash0 (rx) : org = 0x00000000, len = 0x10800   /* Keep out of both SF data partitions. */
+    flash0 (rx) : org = 0x00000000, len = 0x10800   /* Keep out of both data partitions. */
     flash1 (rx) : org = 0x00000000, len = 0             /* Data flash placeholder */
     flash2 (rx) : org = 0x00000000, len = 0             /* (LDROM 0x100000 deliberately not mapped: Ducky bootloader lives there) */
     flash3 (rx) : org = 0x00000000, len = 0             /* (CONFIG0 deliberately not mapped) */

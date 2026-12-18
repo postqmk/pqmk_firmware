@@ -88,7 +88,6 @@ static bool replace(const uint8_t *data, uint16_t length);
 void superlumi_storage_init(void) {
     uint32_t base = ducky_script_base();
     active = base ? latest(base, slots) : NULL;
-#    ifdef ONE3_DATA_FLASH
     if (base && ducky_script_import_pending()) {
         script_slot_t previous[2];
         const script_slot_t *old = latest(DUCKY_OLD_AREA, previous);
@@ -102,7 +101,6 @@ void superlumi_storage_init(void) {
         // Never resurrect an old APROM script after the user erases it.
         ducky_script_import_done();
     }
-#    endif
 }
 
 bool superlumi_storage_read(uint16_t offset, uint8_t *data, uint16_t length) {
@@ -117,10 +115,8 @@ bool superlumi_storage_read(uint16_t offset, uint8_t *data, uint16_t length) {
 
 static bool pause_rgb(void) {
     if (!ducky_script_base() || usb_device_state_get_configure_state() != USB_DEVICE_STATE_CONFIGURED) return false;
-#    ifdef ONE3_DATA_FLASH
     // A retry after reset must never undo a later save or erase.
     if (ducky_script_import_pending()) return false;
-#    endif
     // The raw HID callback is synchronous. Give an in-flight row time to
     // finish with interrupts enabled, but never block on a wedged channel.
     for (unsigned tries = 0; tries < 48000; ++tries)

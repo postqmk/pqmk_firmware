@@ -185,5 +185,5 @@ documents how the DIP switches share matrix pins and how the stock firmware
 requests LDROM. Its MBI5042 driver provided a reference for the LED
 wiring and serial protocol used by the SF’s PDMA driver.
 
-The [linker script](ld/NUC1261SG4AE.ld) adapts Alex Lewontin’s work
-from that port, distributed under the [Apache License 2.0](ld/Apache-2.0.txt).
+The [linker script](../ld/NUC1261SG4AE.ld) adapts Alex Lewontin’s work
+from that port, distributed under the [Apache License 2.0](../ld/Apache-2.0.txt).

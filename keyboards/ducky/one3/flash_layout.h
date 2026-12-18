@@ -12,15 +12,11 @@
 
 bool ducky_partition_failed(void);
 
-#ifdef ONE3_DATA_FLASH
-// SF uses six pages between the DSL1 slots. Replace Ducky's settings
-// header with our own so returning to V1.16 forces a factory reset.
-#    define DUCKY_EEPROM_OFFSET (9u * DUCKY_PAGE)
-#    define DUCKY_OWNER_OFFSET (27u * DUCKY_PAGE)
-#    define DUCKY_LEGACY_ID 0x31465343u // CSF1 in SG APROM
+// Up to six pages for the wear-leveling log between the DSL1 slots.
+#define DUCKY_EEPROM_OFFSET (9u * DUCKY_PAGE)
+#define DUCKY_OWNER_OFFSET (27u * DUCKY_PAGE)
 bool ducky_script_import_pending(void);
 bool ducky_script_import_done(void);
-#endif
 
 #ifdef SUPERLUMI_ENABLE
 // These offsets also match the bare-metal DSL1 slots on both SF parts.
