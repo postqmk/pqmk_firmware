@@ -9,18 +9,24 @@ PQMK reads the part ID at startup to locate the last 62 KiB of flash.
 | NUC1261SE4AE | 128 KiB | `01205213` | `00013200` | `00010800` |
 | NUC1261SG4AE | 256 KiB | `01205212` | `00032800` or `00033200` | `00030800` |
 
-Both require CONFIG0 `F7FFFF7C`.
+Both require CONFIG0 `F7FFFF7C`. A physical 256 KiB One 3 SF with CONFIG1
+already at `00030800` retained its saved SuperLumi script and effect
+selection when reflashed with the same development image. Automatic CONFIG
+migration on ChibiOS and the 128 KiB variant have only been tested in
+the emulator.
 
 ## Build and install
 
 Use the pinned ChibiOS-Contrib revision with the Arm GNU toolchain.
-The default build uses the provisional USB ID `445b:0877` and omits raw HID.
+Both keymaps use the provisional USB ID `445b:0877` (DKON2167ST).
+The default build omits raw HID.
 
 ```sh
 pqmk compile -kb ducky/one3/sf -km default
 ```
 
-Install `nu-isp-cli` on your PATH. **PQMK overwrites Ducky settings.** On the first normal boot from a recognized
+Install `nu-isp-cli` on your PATH. **Back up your layout and script source.
+PQMK overwrites Ducky settings.** On the first normal boot from a recognized
 stock layout, PQMK erases the CONFIG page, restores CONFIG0, sets CONFIG1
 and resets the chip. Keep power connected. Losing power during that erase
 and rewrite can prevent booting into LDROM. PQMK skips the CONFIG write
@@ -37,6 +43,45 @@ when the boundary already matches.
 
 D+L works independently of PQMK. Bootmagic on Esc during a normal cold plug
 requests LDROM and preserves settings.
+
+## VIA and SuperLumi
+
+Build the combined keymap with
+
+```sh
+pqmk compile -kb ducky/one3/sf -km superlumi
+```
+
+This produces `ducky_one3_sf_superlumi.bin`. Use `-km superlumi` in the flash
+commands above. Both features share one raw HID interface. A host program
+with access can change key mappings. Direct raw HID bootloader requests
+remain disabled unless explicitly enabled.
+
+**For private testing only.** Replace the provisional USB ID in both the
+firmware and VIA definition before distribution.
+
+Load the [V3 definition](../../../../docs/keyboard_files/ducky/one3sf-via.json) in VIA's Design tab. The six layers in
+order are base, F-row lock, Fn, numbers, mouse/lighting and system.
+VIA resets its keymap, macros and layout options when the firmware build
+date changes. Export your VIA configuration before updating. This reset
+also happens once when switching from a build with the experimental VIA
+signature. RGB settings and saved SuperLumi scripts are stored separately.
+
+Turn the lighting on, then run these commands from the PQMK checkout.
+
+```sh
+pqmk superlumi-upload --device 445b:0877 --info
+pqmk superlumi-upload --device 445b:0877 --save quantum/superlumi/examples/chomper.slumi
+```
+
+When the two keys blink, hold Fn and tap Delete. Confirmation uses the
+physical positions even after remapping. Release all keys and wait two seconds
+after saving so the wear-leveling driver can commit the selected effect. Omit
+`--save` to try a script in RAM. To remove the saved script, turn on lighting
+and run `pqmk superlumi-upload --device 445b:0877 --erase`.
+
+Both keymaps include all 50 built-in RGB Matrix effects. The SuperLumi
+keymap adds the script as mode 51.
 
 ## Default keymap
 
@@ -81,9 +126,11 @@ To omit lighting, build with `-e RGB_MATRIX_ENABLE=no`.
 
 ## Storage and recovery
 
-PQMK wear leveling provides 1,536 bytes of logical EEPROM. Settings live
-in Data Flash so updates that erase only APROM can retain them.
-In the emulator, reinstalling Ducky
+PQMK wear leveling provides 1,536 bytes of logical EEPROM. Settings and
+scripts saved with `--save` live in Data Flash so updates that erase only
+APROM can retain them. The 256 KiB build can import the previous CSF1 log
+and saved script once, **only if they survived the first update**. A full
+erase can still remove all settings. In the emulator, reinstalling Ducky
 V1.16 restored the stock CONFIG1 and rebuilt factory settings.
 
 An unrecognized partition or settings header disables persistent storage.
@@ -94,7 +141,9 @@ lighting and can delay scanning. Keep power connected during saves.
 | --- | --- | --- |
 | `0x00000–0x107ff` | `0x00000–0x107ff` | Common application limit |
 | `0x10800–0x127ff` | `0x30800–0x327ff` | Earlier bare-metal journal, left intact |
+| `0x14800`, `0x18000` | `0x34800`, `0x38000` | SuperLumi A metadata and payload |
 | `0x15000–0x17fff` | `0x35000–0x37fff` | Six 2 KiB wear-leveling pages |
+| `0x1a000`, `0x1c000` | `0x3a000`, `0x3c000` | SuperLumi B metadata and payload |
 | `0x1e000` | `0x3e000` | CSF2 header and migration status |
 | `0x1f800` | `0x3f800` | Ducky loader request page |
 

@@ -30,6 +30,9 @@ void keyboard_post_init_user(void) {
             case 2: rgb_matrix_config.mode = RGB_MATRIX_BREATHING; break;
             case 3: rgb_matrix_config.mode = RGB_MATRIX_CYCLE_LEFT_RIGHT; break;
             case 4: rgb_matrix_config.mode = RGB_MATRIX_SOLID_REACTIVE_SIMPLE; break;
+#    ifdef SUPERLUMI_ENABLE
+            case 5: rgb_matrix_config.mode = RGB_MATRIX_SCRIPT; break;
+#    endif
             default: rgb_matrix_config.mode = RGB_MATRIX_SOLID_COLOR; break;
         }
         eeconfig_force_flush_rgb_matrix();
@@ -45,6 +48,23 @@ static void save_lighting(void) {
     eeconfig_force_flush_rgb_matrix();
     save_mix();
 }
+
+#    ifdef VIA_ENABLE
+#        include "via.h"
+// VIA enables lighting when selecting an effect, but the core ignores
+// color changes while off. Only clear the mix for changes that take effect.
+bool via_command_kb(uint8_t *data, uint8_t length) {
+    if (length < 4 || data[1] != id_qmk_rgb_matrix_channel) return false;
+    if (data[0] == id_custom_set_value) {
+        bool select_effect = data[2] == id_qmk_rgb_matrix_effect && data[3] != 0;
+        bool set_color     = data[2] == id_qmk_rgb_matrix_color && rgb_matrix_is_enabled();
+        if (select_effect || set_color) mixing = false;
+    } else if (data[0] == id_custom_save) {
+        save_mix();
+    }
+    return false;
+}
+#    endif
 
 bool rgb_matrix_indicators_user(void) {
     if (mixing && rgb_matrix_is_enabled() && rgb_matrix_get_mode() == RGB_MATRIX_SOLID_COLOR) {

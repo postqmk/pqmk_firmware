@@ -2,7 +2,7 @@
 BOARD = NUC1261SG4AE
 MCU_LDSCRIPT = NUC1261SG4AE
 
-SRC += scan.c lighting.c fmc.c
+SRC += scan.c lighting.c fmc.c script_storage.c
 EEPROM_DRIVER = wear_leveling
 WEAR_LEVELING_DRIVER = custom
 LTO_ENABLE = yes

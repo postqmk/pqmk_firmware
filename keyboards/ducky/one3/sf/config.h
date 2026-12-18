@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 
+#define DYNAMIC_KEYMAP_LAYER_COUNT 6
+// Physical Fn + Delete, independent of the VIA map.
+#define SUPERLUMI_CONFIRM_KEY 1, 14
+#define SUPERLUMI_CONFIRM_WITH 0, 10
 #define WEAR_LEVELING_LOGICAL_SIZE 1536
 
 #define ONE3_LED_ROWS {C6, C5, D7, D15, D14}
