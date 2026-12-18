@@ -94,6 +94,13 @@ static uint8_t linker_keyboard_leds(void) {
     return 0;
 }
 
+#ifdef NKRO_BOOT_COMPAT_ENABLE
+// The combined USB report includes all held keys in its bitmap. Use that
+// view so the module keeps its own stable boot and overflow assignments.
+typedef report_keyboard_nkro_t linker_nkro_report_t;
+#else
+typedef report_nkro_t linker_nkro_report_t;
+
 static void linker_send_keyboard(report_keyboard_t *report) {
     uint8_t wls_report_kb[MD_SND_CMD_KB_LEN] = {0};
 
@@ -106,8 +113,9 @@ static void linker_send_keyboard(report_keyboard_t *report) {
     }
     md_send_kb(wls_report_kb);
 }
+#endif
 
-static bool nkro_has_key(const report_nkro_t *report, uint8_t usageid) {
+static bool nkro_has_key(const linker_nkro_report_t *report, uint8_t usageid) {
     return (usageid >> 3) < NKRO_REPORT_BITS && (report->bits[usageid >> 3] & (1 << (usageid & 7)));
 }
 
@@ -116,7 +124,7 @@ static bool nkro_has_key(const report_nkro_t *report, uint8_t usageid) {
  * the overflow goes into the NKRO report. A key stays in the report it went into for as long as it's held: hosts like
  * Linux apply each report's changes on their own, so a key moving from one report to the other would look released.
  */
-static void linker_send_nkro(report_nkro_t *report) {
+static void linker_send_nkro(linker_nkro_report_t *report) {
     static report_keyboard_t temp_report_keyboard                 = {0};
     static uint8_t           wls_report_nkro[MD_SND_CMD_NKRO_LEN] = {0};
 
@@ -287,8 +295,12 @@ static void p2g4_unpair(void) {
 // Both hosts send through the module, which knows which device it's switched to.
 static host_driver_t bt_driver = {
     .keyboard_leds = linker_keyboard_leds,
+#ifdef NKRO_BOOT_COMPAT_ENABLE
+    .send_keyboard_nkro = linker_send_nkro,
+#else
     .send_keyboard = linker_send_keyboard,
     .send_nkro     = linker_send_nkro,
+#endif
     .send_mouse    = linker_send_mouse,
     .send_extra    = linker_send_extra,
     // No raw HID: the module's Bluetooth HID descriptor has no raw interface.
@@ -305,8 +317,12 @@ static host_driver_t bt_driver = {
 
 static host_driver_t p2g4_driver = {
     .keyboard_leds = linker_keyboard_leds,
+#ifdef NKRO_BOOT_COMPAT_ENABLE
+    .send_keyboard_nkro = linker_send_nkro,
+#else
     .send_keyboard = linker_send_keyboard,
     .send_nkro     = linker_send_nkro,
+#endif
     .send_mouse    = linker_send_mouse,
     .send_extra    = linker_send_extra,
 #ifdef RAW_ENABLE
