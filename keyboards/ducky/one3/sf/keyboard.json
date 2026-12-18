@@ -7,6 +7,9 @@
     "features": {
         "mousekey": true
     },
+    "bootmagic": {
+        "matrix": [1, 0]
+    },
     "matrix_pins": {
         "rows": [
             "D2",

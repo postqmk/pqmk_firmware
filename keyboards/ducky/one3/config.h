@@ -8,3 +8,6 @@
 #    include "ducky_dip.h"
 #    define NKRO_DEFAULT_ON (!(ducky_dips() & 2u))
 #endif
+
+#define WEAR_LEVELING_BACKING_SIZE (8 * WEAR_LEVELING_LOGICAL_SIZE)
+#define BACKING_STORE_WRITE_SIZE 4
