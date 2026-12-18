@@ -44,6 +44,7 @@ The DIP switches are read at startup. DIP 1 enables the Fn+Backslash shortcut.
 DIP 2 selects six-key rollover when on and NKRO when off. At startup the
 firmware updates the saved rollover mode only if it differs from DIP 2.
 DIP 3 and 4 are unused.
+The lock indicators are Caps (white), Scroll (magenta), Win (red) and F-row (orange).
 
 Hold Fn first. Keys in each row correspond to the actions in order.
 
@@ -63,6 +64,20 @@ Hold Fn first. Keys in each row correspond to the actions in order.
 | W A S D | Move mouse up, left, down, right |
 | Q E R F | Left click, right click, scroll up, scroll down |
 | Win or Down | Toggle Windows key lock |
+| T | Cycle effects or resume lighting. Hold for three seconds to turn off. |
+| Up | Toggle background lighting |
+| Left / Right | Dim / brighten |
+| Comma / slash | Slow down / speed up |
+| Z X C | Increase red, green or blue by one step, wrapping after ten steps |
+| V | Clear the color mix to black |
+| Space | Return to solid color and advance the hue |
+
+Standard RGB Matrix hue and saturation keys exit manual color mixing.
+Brightness and speed keys preserve the mix.
+
+The RGB driver refreshes five row slots at 200 Hz using PDMA. It skips dark rows
+and stops transfers for an entirely black frame, including indicators.
+To omit lighting, build with `-e RGB_MATRIX_ENABLE=no`.
 
 ## Storage and recovery
 
@@ -72,7 +87,8 @@ In the emulator, reinstalling Ducky
 V1.16 restored the stock CONFIG1 and rebuilt factory settings.
 
 An unrecognized partition or settings header disables persistent storage.
-Keep power connected during saves.
+A red Esc can indicate unavailable storage. Flash operations briefly pause
+lighting and can delay scanning. Keep power connected during saves.
 
 | SE address | SG address | Use |
 | --- | --- | --- |
@@ -97,9 +113,17 @@ Use D+L if an application request fails.
   A, B and E once per selected row. The three-microsecond release guard
   extends to 30 microseconds on a slow column. Both intervals use local
   delays to avoid sleeping for a whole kernel tick.
+- TMR1 starts one LED row every millisecond. PDMA channel 0 streams a
+  precomputed clock and data pattern to masked PC0/2/3. PWM0 supplies the
+  2 MHz grayscale clock. USB has higher priority than either lighting IRQ.
+  The two frame buffers store eight bits per color and the encoder expands
+  each to 16 bits. Each revision supplies its own wiring and LED map.
+- Dark rows keep their time slots and skip transfers. A black frame stops
+  TMR1 until a non-black frame arrives, including a lock indicator. A DMA
+  fault blanks the output and leaves keyboard scanning available.
 
 The [shared One 3 drivers](../) support the 15- and 16-column
-wiring variants. Each board supplies its matrix pins,
+wiring variants. Each board supplies its matrix pins, LED map, row outputs,
 store ID and loader request. This target builds only the SF.
 
 ## Credits
@@ -109,7 +133,8 @@ the full-size One 3 RGB and publishing the [original QMK port](https://github.co
 PQMK uses its ChibiOS board files and adapts its configuration and
 USB clock trimming code from `mbi5042.c`. The full-size port also
 documents how the DIP switches share matrix pins and how the stock firmware
-requests LDROM.
+requests LDROM. Its MBI5042 driver provided a reference for the LED
+wiring and serial protocol used by the SF’s PDMA driver.
 
 The [linker script](ld/NUC1261SG4AE.ld) adapts Alex Lewontin’s work
 from that port, distributed under the [Apache License 2.0](ld/Apache-2.0.txt).

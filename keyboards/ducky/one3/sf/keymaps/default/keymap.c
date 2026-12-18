@@ -1,11 +1,112 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include QMK_KEYBOARD_H
 #include "ducky_dip.h"
+#include "flash_layout.h"
+#include "rgb.h"
 
 enum layers { BASE, FROW, FN, NUMBERS, MOUSE_KEYS, SYSTEM_KEYS };
-enum custom_keycodes { ROW_TOG = QK_KB_0 };
+enum custom_keycodes { ROW_TOG = QK_KB_0, FX_MODE, MIX_R, MIX_G, MIX_B, MIX_CLR, FX_HUE };
+
+#ifdef RGB_MATRIX_ENABLE
+#    define LIGHT(k) k
+#    define FULL_EFFECTS (1u << 13)
+static uint8_t  levels[3];
+static bool     mixing;
+static uint32_t mode_start;
+
+void keyboard_post_init_user(void) {
+    uint32_t state = eeconfig_read_kb();
+    for (unsigned i = 0; i < 3; ++i) {
+        uint8_t level = (state >> (4 * i)) & 15;
+        levels[i]     = level <= 10 ? level : 0;
+    }
+    mixing = (state & (1u << 12)) != 0;
+
+    // Through 0068 the only modes after solid were breathing, horizontal
+    // cycle, reactive simple and (optionally) SuperLumi. Translate even if
+    // lighting is off. The next normal journal save records both changes.
+    if (!(state & FULL_EFFECTS)) {
+        switch (rgb_matrix_config.mode) {
+            case 2: rgb_matrix_config.mode = RGB_MATRIX_BREATHING; break;
+            case 3: rgb_matrix_config.mode = RGB_MATRIX_CYCLE_LEFT_RIGHT; break;
+            case 4: rgb_matrix_config.mode = RGB_MATRIX_SOLID_REACTIVE_SIMPLE; break;
+            default: rgb_matrix_config.mode = RGB_MATRIX_SOLID_COLOR; break;
+        }
+        eeconfig_force_flush_rgb_matrix();
+        eeconfig_update_kb(state | FULL_EFFECTS);
+    }
+}
+
+static void save_mix(void) {
+    eeconfig_update_kb(FULL_EFFECTS | levels[0] | (levels[1] << 4) | (levels[2] << 8) | (mixing << 12));
+}
+
+static void save_lighting(void) {
+    eeconfig_force_flush_rgb_matrix();
+    save_mix();
+}
+
+bool rgb_matrix_indicators_user(void) {
+    if (mixing && rgb_matrix_is_enabled() && rgb_matrix_get_mode() == RGB_MATRIX_SOLID_COLOR) {
+        uint8_t v = rgb_matrix_get_val();
+        rgb_matrix_set_color_all(levels[0] * v / 10, levels[1] * v / 10, levels[2] * v / 10);
+    }
+    led_t host = host_keyboard_led_state();
+    if (host.caps_lock) ducky_rgb_indicator(g_led_config.matrix_co[3][0], 255, 255, 255);
+    if (host.scroll_lock) ducky_rgb_indicator(g_led_config.matrix_co[3][8], 255, 0, 192);
+    if (keymap_config.no_gui) ducky_rgb_indicator(g_led_config.matrix_co[0][1], 255, 0, 0);
+    if (layer_state_is(FROW)) ducky_rgb_indicator(g_led_config.matrix_co[2][13], 255, 80, 0);
+    if (ducky_partition_failed()) ducky_rgb_indicator(g_led_config.matrix_co[1][0], 255, 0, 0);
+    return true;
+}
+#else
+#    define LIGHT(k) KC_NO
+#endif
 
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
+#ifdef RGB_MATRIX_ENABLE
+    // Let core apply the color change, including Shift reversal. Brightness
+    // and speed adjustments should keep the manual mix.
+#    ifdef RGB_TRIGGER_ON_KEYDOWN
+    bool color_event = record->event.pressed;
+#    else
+    bool color_event = !record->event.pressed;
+#    endif
+    if (mixing && color_event && keycode >= RM_HUEU && keycode <= RM_SATD && rgb_matrix_is_enabled()) {
+        mixing = false;
+        save_mix();
+    }
+    if (keycode == FX_MODE) {
+        if (record->event.pressed)
+            mode_start = timer_read32();
+        else if (timer_elapsed32(mode_start) >= 3000)
+            rgb_matrix_disable_noeeprom();
+        else if (!rgb_matrix_is_enabled())
+            rgb_matrix_enable_noeeprom();
+        else {
+            mixing = false;
+            rgb_matrix_step_noeeprom();
+        }
+        if (!record->event.pressed) save_lighting();
+        return false;
+    }
+    if (keycode >= MIX_R && keycode <= FX_HUE) {
+        if (!record->event.pressed) return false;
+        rgb_matrix_enable_noeeprom();
+        rgb_matrix_mode_noeeprom(RGB_MATRIX_SOLID_COLOR);
+        mixing = keycode != FX_HUE;
+        if (keycode == FX_HUE)
+            rgb_matrix_increase_hue_noeeprom();
+        else if (keycode == MIX_CLR)
+            levels[0] = levels[1] = levels[2] = 0;
+        else {
+            uint8_t *level = &levels[keycode - MIX_R];
+            *level         = *level == 10 ? 0 : *level + 1;
+        }
+        save_lighting();
+        return false;
+    }
+#endif
     if (keycode != ROW_TOG) return true;
     // DIP 1 enables the shortcut. Start with digits on every power-up.
     if (!(ducky_dips() & 1)) return false;
@@ -50,10 +151,10 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     ),
     [MOUSE_KEYS] = LAYOUT(
         XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,
-        XXXXXXX, MS_BTN1, MS_UP,   MS_BTN2, MS_WHLU, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,
+        XXXXXXX, MS_BTN1, MS_UP,   MS_BTN2, MS_WHLU, LIGHT(FX_MODE), XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,
         XXXXXXX, MS_LEFT, MS_DOWN, MS_RGHT, MS_WHLD, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,          XXXXXXX, XXXXXXX,
-        XXXXXXX,          XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,
-        XXXXXXX, GU_TOGG, XXXXXXX,                            XXXXXXX,                XXXXXXX, _______, XXXXXXX, XXXXXXX, GU_TOGG, XXXXXXX
+        XXXXXXX,          LIGHT(MIX_R), LIGHT(MIX_G), LIGHT(MIX_B), LIGHT(MIX_CLR), XXXXXXX, XXXXXXX, XXXXXXX, LIGHT(RM_SPDD), XXXXXXX, LIGHT(RM_SPDU), XXXXXXX, LIGHT(RM_TOGG),
+        XXXXXXX, GU_TOGG, XXXXXXX,                            LIGHT(FX_HUE),                XXXXXXX, _______, XXXXXXX, LIGHT(RM_VALD), GU_TOGG, LIGHT(RM_VALU)
     ),
     [SYSTEM_KEYS] = LAYOUT(
         QK_BOOT, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______,

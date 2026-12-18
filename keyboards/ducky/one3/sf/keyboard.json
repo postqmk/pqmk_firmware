@@ -7,6 +7,9 @@
     "features": {
         "mousekey": true
     },
+    "rgb_matrix": {
+        "led_count": 67
+    },
     "bootmagic": {
         "matrix": [1, 0]
     },
