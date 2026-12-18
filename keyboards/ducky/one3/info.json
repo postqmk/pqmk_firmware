@@ -1,0 +1,21 @@
+{
+    "manufacturer": "PQMK",
+    "maintainer": "pqmk",
+    "processor": "NUC1261",
+    "bootloader": "custom",
+    "usb": {
+        "vid": "0x445B"
+    },
+    "build": {
+        "debounce_type": "asym_eager_defer_pk"
+    },
+    "debounce": 10,
+    "diode_direction": "COL2ROW",
+    "features": {
+        "extrakey": true,
+        "nkro": true
+    },
+    "matrix_pins": {
+        "custom_lite": true
+    }
+}
