@@ -26,7 +26,7 @@ PQMK is an independent project. It is not affiliated with or endorsed by the QMK
 
 - The [NuMicro NUC1261 platform](platforms/chibios/mcu_selection.mk) uses ChibiOS with atomic GPIO pin access and PDMA support from [ChibiOS-Contrib](lib/chibios-contrib/).
 - The Linker wireless driver supports Bluetooth and 2.4 GHz on tri-mode keyboards.
-- The [Ducky One 3 SF (DKON2167ST, US ANSI)](keyboards/ducky/one3/sf/) uses PDMA for per-key RGB and saves settings in flash. At startup, DIP 1 enables the Fn+Backslash shortcut for toggling the function row, and DIP 2 selects 6KRO (on) or NKRO (off). The `superlumi` keymap combines VIA and SuperLumi.
+- The [Ducky One 3 SF (DKON2167ST)](keyboards/ducky/one3/sf/) supports ANSI and experimental ISO in one image per keymap. It uses PDMA for per-key RGB and saves settings in flash. At startup, DIP 1 enables the function-row shortcut and DIP 2 selects 6KRO (on) or NKRO (off). The `superlumi` keymap combines VIA and SuperLumi.
 - The [Ducky One 3 RGB full-size (108-key ANSI)](keyboards/ducky/one3/full/) shares the SF’s GPIO scanner, PDMA lighting and Data Flash support. **Experimental, tested only in the emulator.**
 - The [Royal Kludge R87 Pro (tri-mode)](keyboards/royal_kludge/r87pro_tri_mode/) supports USB, Bluetooth and 2.4 GHz.
 

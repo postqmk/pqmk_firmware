@@ -1,9 +1,9 @@
 # Ducky One 3
 
-| ANSI model | Matrix | Lighting | VIA layers | Status |
+| Model | Matrix | Lighting | VIA layers | Status |
 | --- | --- | --- | --- | --- |
-| [One 3 SF](sf/) | 5 × 15 | 200 Hz | 6 | Tested on a 256 KiB board |
-| [One 3 RGB full-size](full/) | 8 × 16 | 125 Hz | 4 | **Experimental, emulator only** |
+| [One 3 SF](sf/) | 5 × 15 | 200 Hz | 6 | ANSI tested on a 256 KiB board. ISO is experimental. |
+| [One 3 RGB full-size](full/) | 8 × 16 | 125 Hz | 4 | **ANSI only, experimental, emulator only** |
 
 Both models share the NUC1261 ChibiOS board configuration, matrix scanner,
 DIP sampling, PDMA lighting driver, linker script and Data Flash handling.

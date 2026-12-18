@@ -75,7 +75,12 @@ bool rgb_matrix_indicators_user(void) {
     if (host.caps_lock) ducky_rgb_indicator(g_led_config.matrix_co[3][0], 255, 255, 255);
     if (host.scroll_lock) ducky_rgb_indicator(g_led_config.matrix_co[3][8], 255, 0, 192);
     if (keymap_config.no_gui) ducky_rgb_indicator(g_led_config.matrix_co[0][1], 255, 0, 0);
-    if (layer_state_is(FROW)) ducky_rgb_indicator(g_led_config.matrix_co[2][13], 255, 80, 0);
+    if (layer_state_is(FROW)) {
+        // Both positions work before a physical layout has been selected.
+        uint8_t ansi = g_led_config.matrix_co[2][13], iso = g_led_config.matrix_co[3][12];
+        if (g_led_config.flags[ansi]) ducky_rgb_indicator(ansi, 255, 80, 0);
+        if (g_led_config.flags[iso]) ducky_rgb_indicator(iso, 255, 80, 0);
+    }
     if (ducky_partition_failed()) ducky_rgb_indicator(g_led_config.matrix_co[1][0], 255, 0, 0);
     return true;
 }
@@ -144,43 +149,43 @@ layer_state_t layer_state_set_user(layer_state_t state) {
 // F-row lock swaps only the twelve number-row keys. Keep the rest of Fn usable.
 #define F_KEYS KC_F1, KC_F2, KC_F3, KC_F4, KC_F5, KC_F6, KC_F7, KC_F8, KC_F9, KC_F10, KC_F11, KC_F12
 #define DIGITS KC_1, KC_2, KC_3, KC_4, KC_5, KC_6, KC_7, KC_8, KC_9, KC_0, KC_MINS, KC_EQL
-#define ROW_LAYER(keys) LAYOUT( \
+#define ROW_LAYER(keys) LAYOUT_all( \
     _______, keys, _______, _______, \
     _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, \
+    _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, \
     _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, \
-    _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, \
     _______, _______, _______, _______, _______, _______, _______, _______, _______, _______ \
 )
 
 const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
-    [BASE] = LAYOUT(
+    [BASE] = LAYOUT_all(
         KC_ESC,  KC_1,    KC_2,    KC_3,    KC_4,    KC_5,    KC_6,    KC_7,    KC_8,    KC_9,    KC_0,    KC_MINS, KC_EQL,  KC_BSPC, KC_DEL,
         KC_TAB,  KC_Q,    KC_W,    KC_E,    KC_R,    KC_T,    KC_Y,    KC_U,    KC_I,    KC_O,    KC_P,    KC_LBRC, KC_RBRC, KC_BSLS, KC_PGUP,
-        KC_CAPS, KC_A,    KC_S,    KC_D,    KC_F,    KC_G,    KC_H,    KC_J,    KC_K,    KC_L,    KC_SCLN, KC_QUOT,          KC_ENT,  KC_PGDN,
-        KC_LSFT,          KC_Z,    KC_X,    KC_C,    KC_V,    KC_B,    KC_N,    KC_M,    KC_COMM, KC_DOT,  KC_SLSH,          KC_RSFT, KC_UP,
+        KC_CAPS, KC_A,    KC_S,    KC_D,    KC_F,    KC_G,    KC_H,    KC_J,    KC_K,    KC_L,    KC_SCLN, KC_QUOT, KC_NUHS, KC_ENT,  KC_PGDN,
+        KC_LSFT, KC_NUBS, KC_Z,    KC_X,    KC_C,    KC_V,    KC_B,    KC_N,    KC_M,    KC_COMM, KC_DOT,  KC_SLSH,          KC_RSFT, KC_UP,
         KC_LCTL, KC_LGUI, KC_LALT,                            KC_SPC,                     KC_RALT, MO(FN), KC_RCTL, KC_LEFT, KC_DOWN, KC_RGHT
     ),
     [FROW] = ROW_LAYER(F_KEYS),
     [NUMBERS] = ROW_LAYER(DIGITS),
-    [FN] = LAYOUT(
+    [FN] = LAYOUT_all(
         KC_GRV,  KC_F1,   KC_F2,   KC_F3,   KC_F4,   KC_F5,   KC_F6,   KC_F7,   KC_F8,   KC_F9,   KC_F10,  KC_F11,  KC_F12,  KC_DEL,  XXXXXXX,
         KC_CAPS, KC_MPRV, KC_MPLY, KC_MNXT, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, KC_INS,  KC_PAUS, KC_PGUP, KC_HOME, KC_PSCR, ROW_TOG, XXXXXXX,
-        XXXXXXX, KC_MUTE, KC_VOLD, KC_VOLU, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, KC_SCRL, KC_UP,   KC_PGDN, KC_END,           XXXXXXX, XXXXXXX,
-        _______,          XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, KC_CALC, XXXXXXX, KC_LEFT, KC_DOWN, KC_RGHT,          MO(SYSTEM_KEYS), XXXXXXX,
+        XXXXXXX, KC_MUTE, KC_VOLD, KC_VOLU, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, KC_SCRL, KC_UP,   KC_PGDN, KC_END, ROW_TOG, XXXXXXX, XXXXXXX,
+        _______, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, KC_CALC, XXXXXXX, KC_LEFT, KC_DOWN, KC_RGHT,          MO(SYSTEM_KEYS), XXXXXXX,
         XXXXXXX, _______, MO(MOUSE_KEYS),                     XXXXXXX,             MO(MOUSE_KEYS), _______, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX
     ),
-    [MOUSE_KEYS] = LAYOUT(
+    [MOUSE_KEYS] = LAYOUT_all(
         XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,
         XXXXXXX, MS_BTN1, MS_UP,   MS_BTN2, MS_WHLU, LIGHT(FX_MODE), XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,
-        XXXXXXX, MS_LEFT, MS_DOWN, MS_RGHT, MS_WHLD, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,          XXXXXXX, XXXXXXX,
-        XXXXXXX,          LIGHT(MIX_R), LIGHT(MIX_G), LIGHT(MIX_B), LIGHT(MIX_CLR), XXXXXXX, XXXXXXX, XXXXXXX, LIGHT(RM_SPDD), XXXXXXX, LIGHT(RM_SPDU), XXXXXXX, LIGHT(RM_TOGG),
+        XXXXXXX, MS_LEFT, MS_DOWN, MS_RGHT, MS_WHLD, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,
+        XXXXXXX, XXXXXXX, LIGHT(MIX_R), LIGHT(MIX_G), LIGHT(MIX_B), LIGHT(MIX_CLR), XXXXXXX, XXXXXXX, XXXXXXX, LIGHT(RM_SPDD), XXXXXXX, LIGHT(RM_SPDU), XXXXXXX, LIGHT(RM_TOGG),
         XXXXXXX, GU_TOGG, XXXXXXX,                            LIGHT(FX_HUE),                XXXXXXX, _______, XXXXXXX, LIGHT(RM_VALD), GU_TOGG, LIGHT(RM_VALU)
     ),
-    [SYSTEM_KEYS] = LAYOUT(
+    [SYSTEM_KEYS] = LAYOUT_all(
         QK_BOOT, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______,
         _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______,
+        _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______,
         _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______,
-        _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______,
         _______, _______, _______, _______, _______, _______, _______, _______, _______, _______
     ),
 };

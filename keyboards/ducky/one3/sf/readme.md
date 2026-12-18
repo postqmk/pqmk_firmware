@@ -1,7 +1,8 @@
 # Ducky One 3 SF
 
-Wired US ANSI DKON2167ST, 67 keys. Each keymap builds one image for both
-flash sizes. ChibiOS uses the common `NUC126SG4AE` register definitions.
+Wired DKON2167ST, ANSI (67 keys) and **experimental ISO (68 keys)**.
+Each keymap builds one image for both layouts and both flash sizes.
+ChibiOS uses the common `NUC126SG4AE` register definitions.
 PQMK reads the part ID at startup to locate the last 62 KiB of flash.
 
 | MCU | Flash | PDID | Stock CONFIG1 | PQMK CONFIG1 |
@@ -14,6 +15,22 @@ already at `00030800` retained its saved SuperLumi script and effect
 selection when reflashed with the same development image. Automatic CONFIG
 migration on ChibiOS and the 128 KiB variant have only been tested in
 the emulator.
+
+## Physical layouts
+
+The supplied keymaps use `LAYOUT_all` so both switch patterns work without
+reflashing. Custom keymaps can use `LAYOUT_ansi` or `LAYOUT_iso`. The old
+`LAYOUT` name remains an alias for `LAYOUT_ansi`.
+
+ISO has a tall Enter, a key beside Enter (`KC_NUHS`) and an extra key
+beside the shorter left Shift (`KC_NUBS`). Select German in your operating
+system for German QWERTZ. The shortcuts below use US physical positions.
+
+The original firmware responded at matrix positions `[3,12]` and `[4,1]`
+in the emulator. The ISO switch and LED wiring still need a physical test.
+The default build drives both sets of LED positions. The VIA build lights
+the selected layout. SuperLumi sees all 69 logical positions in either
+layout. The two ISO positions follow the original 67 ANSI LED indices.
 
 ## Build and install
 
@@ -60,8 +77,11 @@ remain disabled unless explicitly enabled.
 **For private testing only.** Replace the provisional USB ID in both the
 firmware and VIA definition before distribution.
 
-Load the [V3 definition](../../../../docs/keyboard_files/ducky/one3sf-via.json) in VIA's Design tab. The six layers in
-order are base, F-row lock, Fn, numbers, mouse/lighting and system.
+Load the [V3 definition](../../../../docs/keyboard_files/ducky/one3sf-via.json)
+in VIA's Design tab. Under **Layouts → Physical layout**, choose **ANSI**
+(default) or **ISO**. VIA saves the selection without changing remaps.
+The six layers in order are base, F-row lock, Fn, numbers, mouse/lighting
+and system.
 VIA resets its keymap, macros and layout options when the firmware build
 date changes. Export your VIA configuration before updating. This reset
 also happens once when switching from a build with the experimental VIA
@@ -85,7 +105,7 @@ keymap adds the script as mode 51.
 
 ## Default keymap
 
-The DIP switches are read at startup. DIP 1 enables the Fn+Backslash shortcut.
+The DIP switches are read at startup. DIP 1 enables the F-row lock shortcut.
 DIP 2 selects six-key rollover when on and NKRO when off. At startup the
 firmware updates the saved rollover mode only if it differs from DIP 2.
 DIP 3 and 4 are unused.
@@ -96,7 +116,7 @@ Hold Fn first. Keys in each row correspond to the actions in order.
 | With Fn | Action |
 | --- | --- |
 | Esc, 1 through =, Backspace | Grave, F1–F12, Delete |
-| Backslash | Toggle F-row lock until reboot. Hold Fn again for numbers while locked. |
+| Backslash (ANSI) or the key left of Enter (ISO) | Toggle F-row lock until reboot. Hold Fn again for numbers while locked. |
 | Tab | Caps Lock |
 | Q W E | Previous track, play/pause, next track |
 | A S D N | Mute, volume down, volume up, calculator |
