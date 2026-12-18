@@ -776,6 +776,16 @@ ifneq (,$(filter $(MCU),STM32H723 STM32H733))
   STM32_BOOTLOADER_ADDRESS ?= 0x1FF09800
 endif
 
+ifneq ($(findstring NUC1261, $(MCU)),)
+  MCU := cortex-m0
+  ARMV = 6
+  MCU_FAMILY = NUMICRO
+  MCU_SERIES = NUC126
+  MCU_STARTUP = NUC126
+  MCU_LDSCRIPT ?= NUC1261SG4AE
+  BOARD ?= NUC1261SG4AE
+endif
+
 ifneq ($(findstring WB32F3G71, $(MCU)),)
   # Cortex version
   MCU = cortex-m3

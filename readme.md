@@ -22,9 +22,11 @@ PQMK is an independent project. It is not affiliated with or endorsed by the QMK
 
 **Indicators with the lighting off.** With `RGB_MATRIX_INDICATORS_WHEN_DISABLED` (or the LED matrix equivalent), indicators such as battery and connection status stay visible when the per-key lighting is turned off.
 
-**Drivers and keyboards:**
-- a driver for the Linker wireless module, a Bluetooth and 2.4 GHz module used by many tri-mode keyboards;
-- the [Royal Kludge R87 Pro (tri-mode)](keyboards/royal_kludge/r87pro_tri_mode/).
+**Platforms, drivers and keyboards**
+
+- The [NuMicro NUC1261 platform](platforms/chibios/mcu_selection.mk) uses ChibiOS with atomic GPIO pin access and PDMA support from [ChibiOS-Contrib](lib/chibios-contrib/).
+- The Linker wireless driver supports Bluetooth and 2.4 GHz on tri-mode keyboards.
+- The [Royal Kludge R87 Pro (tri-mode)](keyboards/royal_kludge/r87pro_tri_mode/) supports USB, Bluetooth and 2.4 GHz.
 
 See [the wireless documentation](docs/features/wireless.md) for the details.
 
