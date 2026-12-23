@@ -1,11 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include QMK_KEYBOARD_H
 
-#if defined(VIA_ENABLE) && defined(RGB_MATRIX_ENABLE)
-#    include "via.h"
+#if (defined(VIA_ENABLE) || defined(PQP_ENABLE)) && defined(RGB_MATRIX_ENABLE)
+#    ifdef PQP_ENABLE
+#        include "pqp/pqp.h"
+#    else
+#        include "via.h"
+#    endif
 
 // VIA's first layout option selects which physical LEDs are present.
+#    ifdef PQP_ENABLE
+void pqp_layout(uint8_t value) {
+#    else
 void via_set_layout_options_kb(uint32_t value) {
+#    endif
     bool iso                                          = value & 1u;
     g_led_config.flags[g_led_config.matrix_co[2][13]] = iso ? LED_FLAG_NONE : LED_FLAG_KEYLIGHT;
     g_led_config.flags[g_led_config.matrix_co[3][12]] = iso ? LED_FLAG_KEYLIGHT : LED_FLAG_NONE;

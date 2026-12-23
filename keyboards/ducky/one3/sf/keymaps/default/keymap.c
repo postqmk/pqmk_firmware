@@ -12,6 +12,9 @@ enum custom_keycodes { ROW_TOG = QK_KB_0, FX_MODE, MIX_R, MIX_G, MIX_B, MIX_CLR,
 #    define FULL_EFFECTS (1u << 13)
 static uint8_t  levels[3];
 static bool     mixing;
+#    ifdef PQP_ENABLE
+static uint8_t mix_previews;
+#    endif
 static uint32_t mode_start;
 
 void keyboard_post_init_user(void) {
@@ -41,6 +44,9 @@ void keyboard_post_init_user(void) {
 }
 
 static void save_mix(void) {
+#    ifdef PQP_ENABLE
+    mix_previews = 0;
+#    endif
     eeconfig_update_kb(FULL_EFFECTS | levels[0] | (levels[1] << 4) | (levels[2] << 8) | (mixing << 12));
 }
 
@@ -49,7 +55,35 @@ static void save_lighting(void) {
     save_mix();
 }
 
-#    ifdef VIA_ENABLE
+#    ifdef PQP_ENABLE
+#        include "pqp/pqp.h"
+// A settings reset can be followed by a script save before the next boot.
+// Mark the new effect table immediately so that save is never migrated.
+void eeconfig_init_kb(void) {
+    levels[0] = levels[1] = levels[2] = 0;
+    mixing = false;
+    save_mix();
+    eeconfig_init_user();
+}
+
+void pqp_light_changed(uint8_t field, pqp_light_action_t action) {
+    // Effect (1) and colour (4) can independently mask the manual mix.
+    // Turning the lights off alone preserves it. A colour save, even
+    // while dark, replaces it on the next physical toggle.
+    if (field != 1 && field != 4) return;
+    uint8_t mask = 1u << field;
+    if (action == PQP_LIGHT_REVERT || (field == 1 && !rgb_matrix_is_enabled())) {
+        mix_previews &= ~mask;
+        if (!mix_previews) mixing = (eeconfig_read_kb() & (1u << 12)) != 0;
+    } else {
+        mixing = false;
+        if (action == PQP_LIGHT_SAVE)
+            save_mix();
+        else
+            mix_previews |= mask;
+    }
+}
+#    elif defined(VIA_ENABLE)
 #        include "via.h"
 // VIA enables lighting when selecting an effect, but the core ignores
 // color changes while off. Only clear the mix for changes that take effect.

@@ -1,0 +1,5 @@
+{
+  "custom":["ROW_TOG","FX_MODE","MIX_R","MIX_G","MIX_B","MIX_CLR","FX_HUE"],
+  "labels":["F-row","Effect","Red +","Green +","Blue +","Clear mix","Hue"],
+  "description":{"confirm_legends":["Delete","Fn"]}
+}

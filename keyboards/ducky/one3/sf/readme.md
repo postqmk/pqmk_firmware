@@ -90,15 +90,15 @@ signature. RGB settings and saved SuperLumi scripts are stored separately.
 Turn the lighting on, then run these commands from the PQMK checkout.
 
 ```sh
-pqmk superlumi-upload --device 445b:0877 --info
-pqmk superlumi-upload --device 445b:0877 --save quantum/superlumi/examples/chomper.slumi
+pqmk superlumi-upload --legacy --device 445b:0877 --info
+pqmk superlumi-upload --legacy --device 445b:0877 --save quantum/superlumi/examples/chomper.slumi
 ```
 
 When the two keys blink, hold Fn and tap Delete. Confirmation uses the
 physical positions even after remapping. Release all keys and wait two seconds
 after saving so the wear-leveling driver can commit the selected effect. Omit
 `--save` to try a script in RAM. To remove the saved script, turn on lighting
-and run `pqmk superlumi-upload --device 445b:0877 --erase`.
+and run `pqmk superlumi-upload --legacy --device 445b:0877 --erase`.
 
 Both keymaps include all 50 built-in RGB Matrix effects. The SuperLumi
 keymap adds the script as mode 51.

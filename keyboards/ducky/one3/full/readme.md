@@ -38,7 +38,7 @@ remap keys. Direct raw HID bootloader requests are disabled by default.
 With lighting enabled, upload and save the example script using
 
 ```sh
-pqmk superlumi-upload --device 445b:083c --save quantum/superlumi/examples/chomper.slumi
+pqmk superlumi-upload --legacy --device 445b:083c --save quantum/superlumi/examples/chomper.slumi
 ```
 
 ## Controls
