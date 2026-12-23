@@ -111,12 +111,7 @@ float default_layer_songs[][16][2] = DEFAULT_LAYER_SONGS;
 #endif
 
 uint8_t extract_mod_bits(uint16_t code) {
-    switch (code) {
-        case QK_MODS ... QK_MODS_MAX:
-            break;
-        default:
-            return 0;
-    }
+    if (!IS_QK_MODS(code)) return 0;
 
     uint8_t mods_to_send = 0;
 
