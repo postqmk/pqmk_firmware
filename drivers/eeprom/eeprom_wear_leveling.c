@@ -6,8 +6,14 @@
 #include "eeprom_driver.h"
 #include "wear_leveling.h"
 
+static bool failed;
+
+bool eeprom_wear_leveling_failed(void) {
+    return failed;
+}
+
 void eeprom_driver_init(void) {
-    wear_leveling_init();
+    failed = wear_leveling_init() == WEAR_LEVELING_FAILED;
 }
 
 void eeprom_driver_format(bool erase) {
@@ -17,13 +23,13 @@ void eeprom_driver_format(bool erase) {
 }
 
 void eeprom_driver_erase(void) {
-    wear_leveling_erase();
+    failed = wear_leveling_erase() == WEAR_LEVELING_FAILED;
 }
 
 void eeprom_read_block(void *buf, const void *addr, size_t len) {
-    wear_leveling_read((uint32_t)addr, buf, len);
+    wear_leveling_read((uintptr_t)addr, buf, len);
 }
 
 void eeprom_write_block(const void *buf, void *addr, size_t len) {
-    wear_leveling_write((uint32_t)addr, buf, len);
+    if (wear_leveling_write((uintptr_t)addr, buf, len) == WEAR_LEVELING_FAILED) failed = true;
 }

@@ -11,11 +11,13 @@ wear_leveling_common_INC := \
 	$(QUANTUM_PATH)/wear_leveling
 
 wear_leveling_general_DEFS := \
+	-DEEPROM_WEAR_LEVELING \
 	$(wear_leveling_common_DEFS) \
 	-DBACKING_STORE_WRITE_SIZE=2 \
 	-DWEAR_LEVELING_BACKING_SIZE=48 \
 	-DWEAR_LEVELING_LOGICAL_SIZE=16
 wear_leveling_general_SRC := \
+	$(DRIVER_PATH)/eeprom/eeprom_wear_leveling.c \
 	$(wear_leveling_common_SRC) \
 	$(QUANTUM_PATH)/wear_leveling/tests/wear_leveling_general.cpp
 wear_leveling_general_INC := \

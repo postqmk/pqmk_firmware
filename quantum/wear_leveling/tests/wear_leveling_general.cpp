@@ -5,6 +5,10 @@
 #include "gmock/gmock.h"
 #include "backing_mocks.hpp"
 
+extern "C" {
+#include "eeprom_driver.h"
+}
+
 class WearLevelingGeneral : public ::testing::Test {
    protected:
     void SetUp() override {
@@ -201,4 +205,59 @@ TEST_F(WearLevelingGeneral, WriteFailure_NoSubsequentWrites) {
     test_val = 0;
     wear_leveling_read(0x04, &test_val, sizeof(test_val));
     EXPECT_EQ(test_val, 0x14) << "Readback should come from cache regardless of unlock failure";
+}
+
+TEST_F(WearLevelingGeneral, DriverRemembersFailedWritesUntilReload) {
+    auto& inst = MockBackingStore::Instance();
+    eeprom_driver_init();
+    ASSERT_FALSE(eeprom_wear_leveling_failed());
+    inst.set_write_callback([](uint64_t count, uint32_t) { return count != 1; });
+
+    uint8_t value = 42, cached = 0;
+    eeprom_write_block(&value, nullptr, 1);
+    eeprom_read_block(&cached, nullptr, 1);
+    EXPECT_EQ(cached, value);
+    EXPECT_TRUE(eeprom_wear_leveling_failed());
+
+    // A cached no-op and an unrelated successful write cannot repair it.
+    eeprom_write_block(&value, nullptr, 1);
+    eeprom_write_block(&value, reinterpret_cast<void*>(2), 1);
+    EXPECT_EQ(inst.write_invoke_count(), 2);
+    EXPECT_TRUE(eeprom_wear_leveling_failed());
+
+    eeprom_driver_init();
+    EXPECT_FALSE(eeprom_wear_leveling_failed());
+    eeprom_read_block(&cached, nullptr, 1);
+    EXPECT_EQ(cached, 0);
+}
+
+TEST_F(WearLevelingGeneral, RollbackFailedWriteInCacheOnly) {
+    auto& inst = MockBackingStore::Instance();
+    eeprom_driver_init();
+    inst.set_write_callback([](uint64_t, uint32_t) { return false; });
+
+    uint8_t value = 42, cached = 0;
+    eeprom_write_block(&value, nullptr, 1);
+    ASSERT_TRUE(eeprom_wear_leveling_failed());
+    wear_leveling_restore_cache_byte(0, 0);
+    eeprom_read_block(&cached, nullptr, 1);
+    EXPECT_EQ(cached, 0);
+    EXPECT_EQ(inst.write_invoke_count(), 1);
+    EXPECT_TRUE(eeprom_wear_leveling_failed());
+}
+
+TEST_F(WearLevelingGeneral, DriverReportsFailedInitAndErase) {
+    auto& inst = MockBackingStore::Instance();
+    inst.set_init_callback([](uint64_t) { return false; });
+    eeprom_driver_init();
+    EXPECT_TRUE(eeprom_wear_leveling_failed());
+
+    inst.reset_instance();
+    eeprom_driver_init();
+    ASSERT_FALSE(eeprom_wear_leveling_failed());
+    inst.set_erase_callback([](uint64_t count) { return count != 1; });
+    eeprom_driver_erase();
+    EXPECT_TRUE(eeprom_wear_leveling_failed());
+    eeprom_driver_erase();
+    EXPECT_FALSE(eeprom_wear_leveling_failed());
 }

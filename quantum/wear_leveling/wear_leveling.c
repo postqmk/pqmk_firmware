@@ -767,3 +767,7 @@ __attribute__((weak)) bool backing_store_write_bulk(uint32_t address, backing_st
     }
     return true;
 }
+
+void wear_leveling_restore_cache_byte(uint32_t address, uint8_t value) {
+    if (address < WEAR_LEVELING_LOGICAL_SIZE) wear_leveling.cache[address] = value;
+}

@@ -52,3 +52,10 @@ wear_leveling_status_t wear_leveling_write(uint32_t address, const void* value, 
  * @return Status of the request
  */
 wear_leveling_status_t wear_leveling_read(uint32_t address, void* value, size_t length);
+
+/**
+ * Restore one byte of a failed transaction in the live cache only.
+ * The caller must leave the record invalid until storage is recovered.
+ * This neither retries flash programming nor clears the driver's failure.
+ */
+void wear_leveling_restore_cache_byte(uint32_t address, uint8_t value);

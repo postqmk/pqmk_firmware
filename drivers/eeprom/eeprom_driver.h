@@ -22,3 +22,9 @@
 void eeprom_driver_init(void);
 void eeprom_driver_format(bool erase);
 void eeprom_driver_erase(void);
+
+#ifdef EEPROM_WEAR_LEVELING
+// Reads come from RAM, even after a failed write. A subsequent write can
+// skip identical cached bytes. Only a successful init or erase clears this.
+bool eeprom_wear_leveling_failed(void);
+#endif
