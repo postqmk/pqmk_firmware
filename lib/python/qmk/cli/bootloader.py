@@ -85,9 +85,10 @@ def request_bootloader(opened, timeout=1.0):
         raise BootloaderError(f'lost the connection to the keyboard before it answered{reason}') from e
 
 
+@cli.argument('--legacy', action='store_true', arg_only=True, help='Use legacy unconfirmed raw HID restart explicitly')
 @cli.argument('-d', '--device', arg_only=True, help='The keyboard to restart, as VID:PID in hex (default: the one keyboard with raw HID)')
 @cli.argument('--path', arg_only=True, help='The keyboard to restart, by its HID path (to tell identical keyboards apart)')
-@cli.subcommand('Restart a running keyboard in its bootloader over raw HID, for flashing (needs RAW_HID_BOOTLOADER_ENABLE).')
+@cli.subcommand('Restart a running keyboard in its bootloader over raw HID, for flashing (PQP by default).')
 def bootloader(cli):
     try:
         import hid
@@ -105,8 +106,16 @@ def bootloader(cli):
         cli.log.error('Could not open %s: %s. On Linux, you may need udev rules to use the keyboard without root.', describe(dev), e)
         return False
     try:
-        request_bootloader(opened)
-    except BootloaderError as e:
+        if cli.args.legacy:
+            request_bootloader(opened)
+        else:
+            from qmk.pqp.client import Client, Hid
+            from qmk.cli.pqp import prompt
+            client = Client(Hid(opened))
+            if not client.directory.get(1, (0, 0, 0))[2] & 1:
+                raise BootloaderError('PQP bootloader restart disabled. Build with PQP_BOOTLOADER_ENABLE=yes.')
+            client.confirm('restart_bootloader', prompt)
+    except (BootloaderError, ValueError, OSError) as e:
         cli.log.error('%s', e)
         return False
     finally:

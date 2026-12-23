@@ -23,7 +23,9 @@ By default, the HID Usage Page and Usage ID for the Raw HID interface are `0xFF6
 
 ## Restarting in the Bootloader {#restarting-in-the-bootloader}
 
-For development, the keyboard can be restarted in its bootloader from the computer, so a new firmware can be flashed without reaching for the reset key. Add the following to your `rules.mk` (or pass `-e RAW_HID_BOOTLOADER_ENABLE=yes` to `pqmk compile` for one build):
+On [PQP](../pqp.md) keymaps, opt in with `PQP_BOOTLOADER_ENABLE = yes` and run `pqmk bootloader`. Wait for the prompt and physically confirm on the keyboard. The default keymaps with PQP ship with this operation disabled.
+
+On legacy firmware, the keyboard can be restarted in its bootloader from the computer, so a new firmware can be flashed without reaching for the reset key. Add the following to your `rules.mk` (or pass `-e RAW_HID_BOOTLOADER_ENABLE=yes` to `pqmk compile` for one build):
 
 ```make
 RAW_HID_BOOTLOADER_ENABLE = yes
@@ -32,7 +34,7 @@ RAW_HID_BOOTLOADER_ENABLE = yes
 Then run:
 
 ```
-pqmk bootloader
+pqmk bootloader --legacy
 ```
 
 With more than one keyboard connected, pick one with `--device VID:PID`, or with `--path` for identical keyboards. The keyboard answers a raw HID report starting with `0x0B` (VIA's `id_bootloader_jump`, which QMK's VIA support no longer implements), and restarts in its bootloader `RAW_HID_BOOTLOADER_DELAY` milliseconds later (default `200`), once the answer is on its way. It works with and without VIA, and before the keymap's own `raw_hid_receive()`, which then no longer sees reports starting with `0x0B`. On a keyboard with several connections, only the active one can ask, as the answer goes there. Restarting goes the same way as `QK_BOOT`, so keys are released and the keyboard's shutdown callbacks run first.

@@ -16,7 +16,9 @@ PQMK is an independent project. It is not affiliated with or endorsed by the QMK
 - USB can be stopped while another host is active, so a keyboard on a cable can still use its radio;
 - on ChibiOS, USB suspend can be handled without blocking (`USB_SUSPEND_NONBLOCKING`), so the keyboard keeps running, and can switch to wireless, while the USB host sleeps.
 
-**Restarting in the bootloader from the computer.** For development, `RAW_HID_BOOTLOADER_ENABLE = yes` lets `pqmk bootloader` restart a running keyboard in its bootloader over raw HID, ready for flashing. See [Raw HID](docs/features/rawhid.md#restarting-in-the-bootloader).
+**[PQP](docs/pqp.md).** The experimental `pqp` keymaps on the R87 Pro Tri Mode and One 3 SF and Full support discovery, remapping and lighting through `pqmk pqp`. Export VIA mappings before switching. `PQP_BOOTLOADER_ENABLE = yes` separately enables physically confirmed `pqmk bootloader`.
+
+**Restarting legacy firmware in the bootloader from the computer.** For development, `RAW_HID_BOOTLOADER_ENABLE = yes` lets `pqmk bootloader --legacy` restart a running keyboard in its bootloader over raw HID, ready for flashing. See [Raw HID](docs/features/rawhid.md#restarting-in-the-bootloader).
 
 **A tickless system tick on WB32.** WB32 keyboards no longer spend about a quarter of their CPU time on a 100 kHz timer interrupt: the tick only interrupts when something is due. See [the low power documentation](docs/features/low_power.md#wb32-system-tick).
 

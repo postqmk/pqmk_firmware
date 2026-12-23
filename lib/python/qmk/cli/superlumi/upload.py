@@ -141,8 +141,9 @@ def _show_info(info, description, path):
     )
 
 
-@cli.argument('-d', '--device', arg_only=True, help='The keyboard to use, as VID:PID in hex (default: the one keyboard with SuperLumi)')
-@cli.argument('--path', arg_only=True, help='The keyboard to use, by its HID path as --info shows it (to tell identical keyboards apart)')
+@cli.argument('--legacy', action='store_true', arg_only=True, help='Use the legacy SuperLumi v7 protocol explicitly')
+@cli.argument('-d', '--device', arg_only=True, help='Select a keyboard by hexadecimal VID:PID. PQP requires a single matching raw HID interface.')
+@cli.argument('--path', arg_only=True, help='Select by HID path to distinguish identical keyboards. Multiple matches list their paths.')
 @cli.argument('-s', '--save', arg_only=True, action='store_true', help='Also save the script on the keyboard, so it runs after a restart')
 @cli.argument('--range', dest='coord_range', arg_only=True, type=int, help='The x coordinate range the script expects (default: 100)')
 @cli.argument('filename', nargs='?', arg_only=True, type=qmk.path.normpath, help='SuperLumi (.slumi), LumiScript (.lumi) or compiled script (.slb)')
@@ -168,6 +169,9 @@ def superlumi_upload(cli):
         except (CompileError, ValueError) as e:
             cli.log.error('%s', e)
             return False
+
+    if not cli.args.legacy:
+        return upload_pqp(cli, data)
 
     try:
         # Erasing needs no confirmation on the keyboard, so it mustn't pick one of several by guessing
@@ -201,3 +205,36 @@ def superlumi_upload(cli):
         return False
     finally:
         transport.close()
+
+
+def upload_pqp(cli, data):
+    from qmk.cli.bootloader import BootloaderError
+    from qmk.cli.pqp import open_client, prompt
+    import time
+
+    try:
+        client = open_client(cli.args.device, cli.args.path)
+        try:
+            values = client.call('script_info')
+            info = dict(zip(('max_image', 'arena', 'leds', 'rows', 'cols', 'loaded', 'runtime_error', 'storage', 'active', 'bytecode', 'confirm'), values))
+            if cli.args.info:
+                _show_info(info, 'PQP', cli.args.path or cli.args.device or 'raw HID')
+            elif cli.args.erase:
+                client.confirm('script_erase', prompt)
+            else:
+                problem = _check_fits(data, info, 'PQP', cli.args.save)
+                if problem:
+                    raise ValueError(problem)
+                client.upload(4, 0, data, prompt)
+                if cli.args.save:
+                    time.sleep((client.cooldown_ms + 100) / 1000)  # allow one extra poll interval
+                    if client.read(4, 0) != data:
+                        raise ValueError('Running script changed before save')
+                    client.confirm('script_save', prompt)
+                cli.log.info('Uploaded %d bytes over PQP.', len(data))
+        finally:
+            client.io.device.close()
+    except (ImportError, ValueError, OSError, BootloaderError) as error:
+        cli.log.error('%s', error)
+        return False
+    return True

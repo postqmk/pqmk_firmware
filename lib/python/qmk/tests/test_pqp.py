@@ -253,3 +253,23 @@ def test_bad_confirmation_timing(monkeypatch):
     monkeypatch.setattr(client, 'request', lambda *args: (4, b'\1'))
     with pytest.raises(ProtocolError, match='Do not confirm'):
         client.confirm('watch', lambda: pytest.fail('Prompted with invalid timing'))
+
+
+def test_script_save_waits_for_board_cooldown(monkeypatch):
+    from unittest.mock import Mock
+    from qmk.cli.superlumi.upload import upload_pqp
+    from qmk.superlumi import bytecode
+
+    cli = Mock()
+    cli.args.info = cli.args.erase = False
+    cli.args.save = True
+    client = Mock(cooldown_ms=3750)
+    client.call.return_value = (2048, 1024, 87, 6, 15, 0, 0, 1, 0, bytecode.VERSION, 1)
+    client.read.return_value = b'script'
+    pauses = []
+    monkeypatch.setattr('qmk.cli.pqp.open_client', lambda *args: client)
+    monkeypatch.setattr('time.sleep', pauses.append)
+    assert upload_pqp(cli, b'script')
+    assert pauses == [3.85]
+    client.read.assert_called_once_with(4, 0)
+    assert client.confirm.call_args.args[0] == 'script_save'

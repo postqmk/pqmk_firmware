@@ -1,5 +1,7 @@
 # SuperLumi
 
+`pqmk superlumi-upload` defaults to [PQP](../pqp.md). On older firmware and legacy `superlumi` keymaps, add `--legacy` to every upload, information and erase command below. PQP requires a separate physical confirmation for each run, save and erase. The raw HID commands and insecure development option below apply only to legacy builds. PQP scripts can read four byte inputs, `host0` through `host3`, set by `pqmk pqp host_values --value '[1,2,3,4]'`.
+
 SuperLumi changes a keyboard's RGB matrix lighting without reflashing: you write a small script, compile it on your computer and upload it to the running keyboard over raw HID, through USB or a 2.4 GHz dongle. The keyboard runs it as the `SCRIPT` RGB matrix effect.
 
 The language is [LumiScript](https://github.com/YarmanKB/lumiscript) with additions: LumiScript scripts (`.lumi`) run as SuperLumi scripts, unless they use one of SuperLumi's new keywords as a name (see [Differences from LumiScript](#differences-from-lumiscript)), and SuperLumi scripts (`.slumi`) can also use the loops, statements and keyboard inputs below. Scripts compile to SuperLumi's own bytecode, which a small VM on the keyboard runs.
@@ -30,7 +32,9 @@ Uploading selects the `SCRIPT` effect without saving the mode; `--save` stores t
 
 QMK can't change the effect while the lighting is off, so turn it on before uploading, saving or erasing. Over Bluetooth there is no raw HID, so uploading only works over USB or a dongle.
 
-With more than one keyboard connected, the tool uploads to the first and names the others; pick one with `--device VID:PID`, or with `--path` for identical keyboards (`--info` shows each one's path). `--erase` needs no confirmation on the keyboard, so it refuses to pick: name the keyboard first. Uploads are held to the keyboard's own `SUPERLUMI_MAX_IMAGE`; `superlumi-compile --max-size` sets the limit when compiling for a keyboard built with a larger one.
+PQP requires exactly one matching raw HID interface. If several match, the tool lists their paths and stops. Select a keyboard with `--device VID:PID` or use `--path` to distinguish identical keyboards. With `--legacy`, uploads and `--info` use the first matching SuperLumi keyboard and warn about the others. Legacy `--erase` still requires a single match.
+
+The keyboard limits uploads to `SUPERLUMI_MAX_IMAGE`. Use `superlumi-compile --max-size` when compiling for a keyboard with a larger limit.
 
 The `SCRIPT` effect comes after the core effects and the keyboard's own in the effect cycle, so the mode keys reach it, and adding SuperLumi doesn't change the other effects' numbers.
 
@@ -52,9 +56,9 @@ From the moment the keys first blink, neither the confirming nor the cancelling 
 
 Every program that has the keyboard open sees its answers, so another program could try to slip its own script in. While an upload waits, the keyboard refuses other uploads, and `pqmk superlumi-upload` reads the waiting script back before it asks you to press the keys: if another program changed it on the way, or got its own upload waiting first, it tells you not to. Each upload also carries a random token that only `pqmk superlumi-upload` and the keyboard know (the keyboard leaves it out of its answers), so if the keyboard restarts while an upload waits, another program's upload can't pass for yours. Compiled scripts (`.slb`) are checked for their length and checksum before they're sent, so a file cut short can't be completed by someone else on the way. While an upload waits, the keyboard also refuses saving and erasing, so only you or the time can end it. After an upload ends, the keyboard takes no new one for two seconds (`SUPERLUMI_CONFIRM_COOLDOWN`, in milliseconds). After a cancel that wasn't your key press (the lighting going off, sleep, a connection change), it takes none until the cancelled upload's 30 seconds would have run out: a program that turned the lighting off and on just as `pqmk` asked you to press can't have its own upload blinking in place of yours moments later. A key you still hold can't confirm the next upload, because only a fresh press counts. The keyboard only ever answers that the upload is waiting, confirmed or cancelled, never which key you pressed. A program can still tell from the moment the answer turns to cancelled when you pressed a key while an upload waited; the blinking keys show when that's possible.
 
-The keyboard checks the script before the keys blink, so a broken script is rejected straight away. Saving and erasing need no confirmation: saving only stores the script that already runs. The keyboard says which script it saved, so if it restarted after an upload and is running the saved script again, `--save` says so rather than report the new one saved. A saved script loads at startup as usual.
+The keyboard checks the script before the keys blink, so a broken script is rejected straight away. With PQP, confirm once to run the script and again to save it with `--save`. Wait for the second prompt before pressing the keys again. An `--erase` request has its own confirmation. Only `--legacy` skips confirmation for saving and erasing. A saved script loads at startup.
 
-A keyboard without `SUPERLUMI_CONFIRM_KEY`, or with a confirm key (or `SUPERLUMI_CONFIRM_WITH` key) that has no LED, refuses uploads. `#define SUPERLUMI_INSECURE` makes it run them straight away instead, like `VIA_INSECURE`, for development. `pqmk superlumi-upload --info` shows which way the keyboard works.
+A keyboard without `SUPERLUMI_CONFIRM_KEY`, or with a confirm key (or `SUPERLUMI_CONFIRM_WITH` key) that has no LED, refuses uploads. On legacy builds, `#define SUPERLUMI_INSECURE` makes it run them straight away instead, like `VIA_INSECURE`, for development. `pqmk superlumi-upload --info` shows which way the keyboard works.
 
 ## Examples
 
