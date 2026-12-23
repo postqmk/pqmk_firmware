@@ -7,6 +7,10 @@
 #include <stdint.h>
 #include "gpio.h"
 
+#ifndef LOW_POWER_STOP_TIMEOUT
+#    define LOW_POWER_STOP_TIMEOUT 600000
+#endif
+
 /**
  * \enum low_power_level_t
  *
@@ -55,6 +59,13 @@ enum {
  * \brief The current level.
  */
 low_power_level_t low_power_get_level(void);
+
+#ifdef LOW_POWER_RUNTIME_CONFIG
+// Volatile idle timeout in ms. Zero disables idle sleep.
+uint32_t         low_power_get_sleep_timeout(void);
+void             low_power_set_sleep_timeout(uint32_t ms);
+low_power_wake_t low_power_last_wake_reason(void);
+#endif
 
 /**
  * \brief Go to a level at the next opportunity, e.g. 'LOW_POWER_OFF' when the battery is empty.

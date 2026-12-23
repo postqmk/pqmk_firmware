@@ -17,14 +17,23 @@
 #    define LOW_POWER_SLEEP_TIMEOUT 300000
 #endif
 
-#ifdef PQP_R87_POWER
-uint32_t pqp_sleep_ms = LOW_POWER_SLEEP_TIMEOUT;
-#    undef LOW_POWER_SLEEP_TIMEOUT
-#    define LOW_POWER_SLEEP_TIMEOUT pqp_sleep_ms
-#endif
+#ifdef LOW_POWER_RUNTIME_CONFIG
+static uint32_t         sleep_timeout = LOW_POWER_SLEEP_TIMEOUT;
+static low_power_wake_t last_wake;
 
-#ifndef LOW_POWER_STOP_TIMEOUT
-#    define LOW_POWER_STOP_TIMEOUT 600000
+uint32_t low_power_get_sleep_timeout(void) {
+    return sleep_timeout;
+}
+
+void low_power_set_sleep_timeout(uint32_t ms) {
+    sleep_timeout = ms;
+}
+
+low_power_wake_t low_power_last_wake_reason(void) {
+    return last_wake;
+}
+#else
+#    define low_power_get_sleep_timeout() LOW_POWER_SLEEP_TIMEOUT
 #endif
 
 #ifndef LOW_POWER_MAX_WAKE_PINS
@@ -269,6 +278,9 @@ static void leave_stop(low_power_wake_t reason) {
     checking                    = false;
     snapshot_wake_pins();
     notify_host(LOW_POWER_SLEEP);
+#ifdef LOW_POWER_RUNTIME_CONFIG
+    last_wake = reason;
+#endif
     low_power_exit_kb(old_level, reason);
 }
 
@@ -292,6 +304,9 @@ static void leave(low_power_wake_t reason) {
     // Awake for a full idle timeout, whatever woke it.
     last_matrix_activity_trigger();
     notify_host(LOW_POWER_ACTIVE);
+#ifdef LOW_POWER_RUNTIME_CONFIG
+    last_wake = reason;
+#endif
     low_power_exit_kb(LOW_POWER_SLEEP, reason);
 }
 
@@ -300,9 +315,10 @@ static void active_task(connection_host_t host, bool host_asleep) {
     requested                = LOW_POWER_ACTIVE;
 
     if (target == LOW_POWER_ACTIVE && !inhibitors) {
+        uint32_t timeout = low_power_get_sleep_timeout();
         if (host_asleep) {
             target = LOW_POWER_SLEEP;
-        } else if (LOW_POWER_SLEEP_TIMEOUT && last_input_activity_elapsed() >= LOW_POWER_SLEEP_TIMEOUT && !powered_by_host(host)) {
+        } else if (timeout && last_input_activity_elapsed() >= timeout && !powered_by_host(host)) {
             target = LOW_POWER_SLEEP;
         }
     }
