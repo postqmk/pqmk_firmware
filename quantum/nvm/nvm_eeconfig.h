@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "action_layer.h" // layer_state_t
+#include "eeconfig_types.h"
 
 #ifndef EECONFIG_MAGIC_NUMBER
 #    define EECONFIG_MAGIC_NUMBER (uint16_t)0xFEE3 // When changing, decrement this value to avoid future re-init issues
@@ -19,16 +20,14 @@ bool nvm_eeconfig_is_disabled(void);
 void nvm_eeconfig_enable(void);
 void nvm_eeconfig_disable(void);
 
-typedef union debug_config_t debug_config_t;
-void                         nvm_eeconfig_read_debug(debug_config_t *debug_config);
-void                         nvm_eeconfig_update_debug(const debug_config_t *debug_config);
+void nvm_eeconfig_read_debug(debug_config_t *debug_config);
+void nvm_eeconfig_update_debug(const debug_config_t *debug_config);
 
 layer_state_t nvm_eeconfig_read_default_layer(void);
 void          nvm_eeconfig_update_default_layer(layer_state_t state);
 
-typedef union keymap_config_t keymap_config_t;
-void                          nvm_eeconfig_read_keymap(keymap_config_t *keymap_config);
-void                          nvm_eeconfig_update_keymap(const keymap_config_t *keymap_config);
+void nvm_eeconfig_read_keymap(keymap_config_t *keymap_config);
+void nvm_eeconfig_update_keymap(const keymap_config_t *keymap_config);
 
 #ifdef AUDIO_ENABLE
 typedef union audio_config_t audio_config_t;
@@ -54,9 +53,8 @@ void    nvm_eeconfig_update_steno_mode(uint8_t val);
 #endif // STENO_ENABLE
 
 #ifdef RGB_MATRIX_ENABLE
-typedef union rgb_config_t rgb_config_t;
-void                       nvm_eeconfig_read_rgb_matrix(rgb_config_t *rgb_matrix_config);
-void                       nvm_eeconfig_update_rgb_matrix(const rgb_config_t *rgb_matrix_config);
+void nvm_eeconfig_read_rgb_matrix(rgb_config_t *rgb_matrix_config);
+void nvm_eeconfig_update_rgb_matrix(const rgb_config_t *rgb_matrix_config);
 #endif
 
 #ifdef LED_MATRIX_ENABLE
@@ -88,9 +86,8 @@ void                          nvm_eeconfig_update_haptic(const haptic_config_t *
 #endif // HAPTIC_ENABLE
 
 #ifdef CONNECTION_ENABLE
-typedef union connection_config_t connection_config_t;
-void                              nvm_eeconfig_read_connection(connection_config_t *config);
-void                              nvm_eeconfig_update_connection(const connection_config_t *config);
+void nvm_eeconfig_read_connection(connection_config_t *config);
+void nvm_eeconfig_update_connection(const connection_config_t *config);
 #endif // CONNECTION_ENABLE
 
 bool nvm_eeconfig_read_handedness(void);

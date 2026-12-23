@@ -20,6 +20,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <stdio.h>
 #include <stdbool.h>
 #include "print.h"
+#include "eeconfig_types.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -28,7 +29,7 @@ extern "C" {
 /*
  * Debug output control
  */
-typedef union debug_config_t {
+union debug_config_t {
     struct {
         bool    enable : 1;
         bool    matrix : 1;
@@ -37,7 +38,7 @@ typedef union debug_config_t {
         uint8_t reserved : 4;
     };
     uint8_t raw;
-} debug_config_t;
+};
 
 extern debug_config_t debug_config;
 

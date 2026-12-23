@@ -21,6 +21,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <stdbool.h>
 #include <stddef.h>       // offsetof
 #include "action_layer.h" // layer_state_t
+#include "eeconfig_types.h"
 
 // Size of EEPROM dedicated to keyboard- and user-specific data
 #ifndef EECONFIG_KB_DATA_SIZE
@@ -70,16 +71,14 @@ void eeconfig_disable(void);
 
 void eeconfig_prepare_datablocks(void);
 
-typedef union debug_config_t debug_config_t;
-void                         eeconfig_read_debug(debug_config_t *debug_config) __attribute__((nonnull));
-void                         eeconfig_update_debug(const debug_config_t *debug_config) __attribute__((nonnull));
+void eeconfig_read_debug(debug_config_t *debug_config) __attribute__((nonnull));
+void eeconfig_update_debug(const debug_config_t *debug_config) __attribute__((nonnull));
 
 layer_state_t eeconfig_read_default_layer(void);
 void          eeconfig_update_default_layer(layer_state_t state);
 
-typedef union keymap_config_t keymap_config_t;
-void                          eeconfig_read_keymap(keymap_config_t *keymap_config) __attribute__((nonnull));
-void                          eeconfig_update_keymap(const keymap_config_t *keymap_config) __attribute__((nonnull));
+void eeconfig_read_keymap(keymap_config_t *keymap_config) __attribute__((nonnull));
+void eeconfig_update_keymap(const keymap_config_t *keymap_config) __attribute__((nonnull));
 
 #ifdef AUDIO_ENABLE
 typedef union audio_config_t audio_config_t;
@@ -105,9 +104,8 @@ void    eeconfig_update_steno_mode(uint8_t val);
 #endif // STENO_ENABLE
 
 #ifdef RGB_MATRIX_ENABLE
-typedef union rgb_config_t rgb_config_t;
-void                       eeconfig_read_rgb_matrix(rgb_config_t *rgb_matrix_config) __attribute__((nonnull));
-void                       eeconfig_update_rgb_matrix(const rgb_config_t *rgb_matrix_config) __attribute__((nonnull));
+void eeconfig_read_rgb_matrix(rgb_config_t *rgb_matrix_config) __attribute__((nonnull));
+void eeconfig_update_rgb_matrix(const rgb_config_t *rgb_matrix_config) __attribute__((nonnull));
 #endif // RGB_MATRIX_ENABLE
 
 #ifdef LED_MATRIX_ENABLE
@@ -139,9 +137,8 @@ void                          eeconfig_update_haptic(const haptic_config_t *hapt
 #endif
 
 #ifdef CONNECTION_ENABLE
-typedef union connection_config_t connection_config_t;
-void                              eeconfig_read_connection(connection_config_t *config);
-void                              eeconfig_update_connection(const connection_config_t *config);
+void eeconfig_read_connection(connection_config_t *config);
+void eeconfig_update_connection(const connection_config_t *config);
 #endif
 
 bool eeconfig_read_handedness(void);

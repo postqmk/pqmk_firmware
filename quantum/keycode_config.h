@@ -19,6 +19,7 @@
 #include "compiler_support.h"
 
 #include "eeconfig.h"
+#include "eeconfig_types.h"
 #include "keycode.h"
 #include "action_code.h"
 
@@ -26,7 +27,7 @@ uint16_t keycode_config(uint16_t keycode);
 uint8_t  mod_config(uint8_t mod);
 
 /* NOTE: Not portable. Bit field order depends on implementation */
-typedef union keymap_config_t {
+union keymap_config_t {
     uint16_t raw;
     struct {
         bool swap_control_capslock : 1;
@@ -43,7 +44,7 @@ typedef union keymap_config_t {
         bool swap_escape_capslock : 1;
         bool autocorrect_enable : 1;
     };
-} keymap_config_t;
+};
 
 STATIC_ASSERT(sizeof(keymap_config_t) == sizeof(uint16_t), "Keycode (magic) EECONFIG out of spec.");
 
