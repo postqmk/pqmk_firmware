@@ -114,6 +114,7 @@ INPUTS = {
     'rows': Input(ALL, lambda self, at: self.fixed(self.n_var('rows', at), at, SMALL)),
     'cols': Input(ALL, lambda self, at: self.fixed(self.n_var('cols', at), at, SMALL)),
     'hits': Input(ALL, lambda self, at: self.fixed(self.n_var('hits', at), at, SMALL)),
+    **{f'host{i}': Input(ALL, lambda self, at, i=i: self.fixed(self.n_var(f'host{i}', at), at, SMALL)) for i in range(4)},
     'new_hits': Input(ALL, lambda self, at: self.fixed(self.n_var('new_hits', at), at, SMALL)),
     'center_x': Input(ALL, lambda self, at: self.scaled(self.n_var('cx', at), self.xy_scale, at)),
     'center_y': Input(ALL, lambda self, at: self.scaled(self.n_var('cy', at), self.xy_scale, at)),

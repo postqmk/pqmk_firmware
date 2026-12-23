@@ -1184,7 +1184,22 @@ void sl_note_hit(void) {
     if (hits_noted < 255) hits_noted++;
 }
 
+#ifdef PQP_ENABLE
+static uint8_t host_values[4];
+
+void sl_host_values(const uint8_t values[4]) {
+    memcpy(host_values, values, sizeof(host_values));
+}
+
+void sl_read_leds(uint8_t start, uint8_t count, uint8_t *out) {
+    memcpy(out, &colors[start], count * sizeof(colors[0]));
+}
+#endif
+
 static void take_inputs(void) {
+#ifdef PQP_ENABLE
+    for (unsigned i = 0; i < 4; ++i) vars[SL_VAR_HOST0 + i] = host_values[i];
+#endif
     hits = g_last_hit_tracker;
     memcpy(keys_held, keys_taken, sizeof(keys_held));
     vars[SL_VAR_SPEED] = rgb_matrix_config.speed;

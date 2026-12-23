@@ -126,7 +126,7 @@ OPERAND_SIZES = {
 }
 
 # Built-in values, in VM order
-VARS = ['speed', 'hue', 'sat', 'leds', 'rows', 'cols', 'cx', 'cy', 'hits', 'led', 'x', 'y', 'dt', 'new_hits']
+VARS = ['speed', 'hue', 'sat', 'leds', 'rows', 'cols', 'cx', 'cy', 'hits', 'led', 'x', 'y', 'dt', 'new_hits', 'host0', 'host1', 'host2', 'host3']
 
 # Built-in functions and their number of arguments, in VM order
 FUNCS = [

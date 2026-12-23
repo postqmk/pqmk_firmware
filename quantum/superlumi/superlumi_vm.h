@@ -113,6 +113,7 @@ typedef enum {
     SL_VAR_SPEED, SL_VAR_HUE, SL_VAR_SAT,
     SL_VAR_LEDS, SL_VAR_ROWS, SL_VAR_COLS, SL_VAR_CX, SL_VAR_CY, SL_VAR_HITS,
     SL_VAR_LED, SL_VAR_X, SL_VAR_Y, SL_VAR_DT, SL_VAR_NEW_HITS,
+    SL_VAR_HOST0, SL_VAR_HOST1, SL_VAR_HOST2, SL_VAR_HOST3,
     SL_VAR_COUNT,
 } sl_var_t;
 
@@ -143,6 +144,10 @@ void sl_hide_keys(const matrix_row_t *keys);
 // Takes the held keys a frame's script will see, and counts the hits since the last time, at the moment the RGB matrix
 // takes the recent hits (rgb_task_start()), so all come from the same matrix scan
 void sl_take_keys(void);
+#ifdef PQP_ENABLE
+void sl_host_values(const uint8_t values[4]);
+void sl_read_leds(uint8_t start, uint8_t count, uint8_t *out);
+#endif
 
 // The RGB matrix recorded a hit (process_rgb_matrix())
 void sl_note_hit(void);
