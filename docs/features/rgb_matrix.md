@@ -116,6 +116,8 @@ As mentioned earlier, the center of the keyboard by default is expected to be `{
 
 :::::
 
+By default, firmware can change the LED mapping, positions and flags at runtime. Boards with a fixed layout can add `#define RGB_MATRIX_LED_CONFIG_STORAGE const` to `config.h` to make `led_config_t` read-only. On MCS-51, SDCC then keeps the map in flash and skips the startup copy into XRAM.
+
 ## Flags {#flags}
 
 |Define                      |Value |Description                                      |

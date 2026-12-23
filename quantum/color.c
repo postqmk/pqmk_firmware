@@ -19,42 +19,27 @@
 #include "progmem.h"
 #include "util.h"
 
-rgb_t hsv_to_rgb_impl(hsv_t hsv, bool use_cie) {
-    rgb_t    rgb;
+// Passing the colors by address lets SDCC inline the conversion without
+// copying three-byte structs through several return buffers.
+static inline void hsv_to_rgb_impl(const hsv_t *hsv, rgb_t *rgb, bool use_cie) {
     uint8_t  region, remainder, p, q, t;
-    uint16_t h, s, v;
+    uint16_t h = hsv->h, s = hsv->s, v = hsv->v;
 
-    if (hsv.s == 0) {
 #ifdef USE_CIE1931_CURVE
-        if (use_cie) {
-            rgb.r = rgb.g = rgb.b = pgm_read_byte(&CIE1931_CURVE[hsv.v]);
-        } else {
-            rgb.r = hsv.v;
-            rgb.g = hsv.v;
-            rgb.b = hsv.v;
-        }
+    if (use_cie) v = pgm_read_byte(&CIE1931_CURVE[v]);
 #else
-        rgb.r = hsv.v;
-        rgb.g = hsv.v;
-        rgb.b = hsv.v;
+    (void)use_cie;
 #endif
-        return rgb;
+    if (s == 0) {
+        rgb->r = rgb->g = rgb->b = v;
+        return;
     }
 
-    h = hsv.h;
-    s = hsv.s;
-#ifdef USE_CIE1931_CURVE
-    if (use_cie) {
-        v = pgm_read_byte(&CIE1931_CURVE[hsv.v]);
-    } else {
-        v = hsv.v;
-    }
-#else
-    v = hsv.v;
-#endif
-
-    region    = h * 6 / 255;
-    remainder = (h * 2 - region * 85) * 3;
+    // Exact division by 255 for 0..1530 without a software divide on
+    // the 8051. Subtracting 255 adds one in the low byte.
+    uint16_t scaled = h * 6;
+    region          = (scaled + 1 + (scaled >> 8)) >> 8;
+    remainder       = (uint8_t)(scaled + region);
 
     p = (v * (255 - s)) >> 8;
     q = (v * (255 - ((s * remainder) >> 8))) >> 8;
@@ -63,48 +48,54 @@ rgb_t hsv_to_rgb_impl(hsv_t hsv, bool use_cie) {
     switch (region) {
         case 6:
         case 0:
-            rgb.r = v;
-            rgb.g = t;
-            rgb.b = p;
+            rgb->r = v;
+            rgb->g = t;
+            rgb->b = p;
             break;
         case 1:
-            rgb.r = q;
-            rgb.g = v;
-            rgb.b = p;
+            rgb->r = q;
+            rgb->g = v;
+            rgb->b = p;
             break;
         case 2:
-            rgb.r = p;
-            rgb.g = v;
-            rgb.b = t;
+            rgb->r = p;
+            rgb->g = v;
+            rgb->b = t;
             break;
         case 3:
-            rgb.r = p;
-            rgb.g = q;
-            rgb.b = v;
+            rgb->r = p;
+            rgb->g = q;
+            rgb->b = v;
             break;
         case 4:
-            rgb.r = t;
-            rgb.g = p;
-            rgb.b = v;
+            rgb->r = t;
+            rgb->g = p;
+            rgb->b = v;
             break;
         default:
-            rgb.r = v;
-            rgb.g = p;
-            rgb.b = q;
+            rgb->r = v;
+            rgb->g = p;
+            rgb->b = q;
             break;
     }
-
-    return rgb;
 }
 
 rgb_t hsv_to_rgb(hsv_t hsv) {
-#ifdef USE_CIE1931_CURVE
-    return hsv_to_rgb_impl(hsv, true);
-#else
-    return hsv_to_rgb_impl(hsv, false);
-#endif
+    rgb_t rgb;
+    hsv_to_rgb_impl(&hsv, &rgb, true);
+    return rgb;
 }
 
 rgb_t hsv_to_rgb_nocie(hsv_t hsv) {
-    return hsv_to_rgb_impl(hsv, false);
+    rgb_t rgb;
+    hsv_to_rgb_impl(&hsv, &rgb, false);
+    return rgb;
 }
+
+#ifdef RGB_MATRIX_ENABLE
+__attribute__((weak)) rgb_t rgb_matrix_hsv_to_rgb(hsv_t hsv) {
+    rgb_t rgb;
+    hsv_to_rgb_impl(&hsv, &rgb, true);
+    return rgb;
+}
+#endif

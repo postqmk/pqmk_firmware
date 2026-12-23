@@ -70,7 +70,13 @@ typedef struct PACKED {
 
 #define NO_LED 255
 
-typedef struct PACKED {
+// Boards with a fixed mapping can qualify both the generated definition
+// and its extern declaration. Keep runtime remapping available by default.
+#ifndef RGB_MATRIX_LED_CONFIG_STORAGE
+#    define RGB_MATRIX_LED_CONFIG_STORAGE
+#endif
+
+typedef RGB_MATRIX_LED_CONFIG_STORAGE struct PACKED {
     uint8_t     matrix_co[MATRIX_ROWS][MATRIX_COLS];
     led_point_t point[RGB_MATRIX_LED_COUNT];
     uint8_t     flags[RGB_MATRIX_LED_COUNT];

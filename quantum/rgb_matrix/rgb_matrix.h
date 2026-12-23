@@ -97,12 +97,20 @@ struct rgb_matrix_limits_t {
 
 struct rgb_matrix_limits_t rgb_matrix_get_limits(uint8_t iter);
 
-#define RGB_MATRIX_USE_LIMITS_ITER(min, max, iter)                   \
-    struct rgb_matrix_limits_t limits = rgb_matrix_get_limits(iter); \
-    uint8_t                    min    = limits.led_min_index;        \
-    uint8_t                    max    = limits.led_max_index;        \
-    (void)min;                                                       \
-    (void)max;
+// Avoid SDCC's struct return and generic memcpy for every effect slice.
+#if defined(__SDCC) && !defined(RGB_MATRIX_SPLIT) && RGB_MATRIX_LED_PROCESS_LIMIT > 0 && RGB_MATRIX_LED_PROCESS_LIMIT < RGB_MATRIX_LED_COUNT
+#    define RGB_MATRIX_USE_LIMITS_ITER(min, max, iter)       \
+        uint8_t min = (iter) * RGB_MATRIX_LED_PROCESS_LIMIT; \
+        uint8_t max = min + RGB_MATRIX_LED_PROCESS_LIMIT;    \
+        if (max < min || max > RGB_MATRIX_LED_COUNT) max = RGB_MATRIX_LED_COUNT;
+#else
+#    define RGB_MATRIX_USE_LIMITS_ITER(min, max, iter)                   \
+        struct rgb_matrix_limits_t limits = rgb_matrix_get_limits(iter); \
+        uint8_t                    min    = limits.led_min_index;        \
+        uint8_t                    max    = limits.led_max_index;        \
+        (void)min;                                                       \
+        (void)max;
+#endif
 
 #define RGB_MATRIX_USE_LIMITS(min, max) RGB_MATRIX_USE_LIMITS_ITER(min, max, params->iter)
 
@@ -150,6 +158,8 @@ enum rgb_matrix_effects {
 
     RGB_MATRIX_EFFECT_MAX
 };
+
+rgb_t rgb_matrix_hsv_to_rgb(hsv_t hsv);
 
 void eeconfig_update_rgb_matrix_default(void);
 void eeconfig_force_flush_rgb_matrix(void);
