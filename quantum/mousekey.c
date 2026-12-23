@@ -305,6 +305,11 @@ static int8_t calc_inertia(int8_t direction, int8_t velocity) {
 #    endif
 
 void mousekey_task(void) {
+#    if defined(MOUSEKEY_SKIP_IDLE) && !defined(MOUSEKEY_INERTIA)
+    // Button changes are sent synchronously. With no motion to repeat,
+    // avoid copying the entire report out of and back into external RAM.
+    if (!should_mousekey_report_send(&mouse_report)) return;
+#    endif
     // report cursor and scroll movement independently
     report_mouse_t tmpmr = mouse_report;
 
