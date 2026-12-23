@@ -1,5 +1,6 @@
 #include <stdint.h>
 #include <stdbool.h>
+#include <string.h>
 
 #include "action.h"
 #include "action_layer.h"
@@ -133,10 +134,14 @@ static bool     flow_tap_expired      = true;
 static bool flow_tap_key_if_within_term(keyrecord_t *record, uint16_t prev_time);
 #    endif // defined(FLOW_TAP_TERM)
 
-static keyrecord_t tapping_key                         = {};
-static keyrecord_t waiting_buffer[WAITING_BUFFER_SIZE] = {};
-static uint8_t     waiting_buffer_head                 = 0;
-static uint8_t     waiting_buffer_tail                 = 0;
+static keyrecord_t tapping_key;
+static keyrecord_t waiting_buffer[WAITING_BUFFER_SIZE];
+static uint8_t     waiting_buffer_head;
+static uint8_t     waiting_buffer_tail;
+
+static void clear_tapping_key(void) {
+    memset(&tapping_key, 0, sizeof(tapping_key));
+}
 
 static bool process_tapping(keyrecord_t *record);
 static bool waiting_buffer_enq(keyrecord_t record);
@@ -171,7 +176,7 @@ void action_tapping_process(keyrecord_t record) {
             ac_dprintf("OVERFLOW: CLEAR ALL STATES\n");
             clear_keyboard();
             waiting_buffer_clear();
-            tapping_key = (keyrecord_t){0};
+            clear_tapping_key();
         }
     }
 
@@ -348,7 +353,7 @@ bool process_tapping(keyrecord_t *keyp) {
                     tapping_key.tap.count = 1;
                     registered_taps_add(tapping_key.event.key);
                     process_record(&tapping_key);
-                    tapping_key = (keyrecord_t){0};
+                    clear_tapping_key();
 
                     waiting_buffer_chordal_hold_taps_until(event.key);
                     debug_registered_taps();
@@ -390,7 +395,7 @@ bool process_tapping(keyrecord_t *keyp) {
                     debug_waiting_buffer();
 #    endif // CHORDAL_HOLD
 
-                    tapping_key = (keyrecord_t){0};
+                    clear_tapping_key();
                     debug_tapping_key();
                     // enqueue
                     return false;
@@ -459,7 +464,7 @@ bool process_tapping(keyrecord_t *keyp) {
                                 registered_taps_add(tapping_key.event.key);
                                 debug_registered_taps();
                                 process_record(&tapping_key);
-                                tapping_key = (keyrecord_t){0};
+                                clear_tapping_key();
                             }
                         } else
 #    endif // CHORDAL_HOLD
@@ -484,7 +489,7 @@ bool process_tapping(keyrecord_t *keyp) {
                                 } else
 #    endif // CHORDAL_HOLD
                                 {
-                                    tapping_key = (keyrecord_t){0};
+                                    clear_tapping_key();
                                 }
                                 debug_tapping_key();
 
@@ -544,7 +549,7 @@ bool process_tapping(keyrecord_t *keyp) {
                 debug_event(event);
                 ac_dprintf("\n");
                 process_record(&tapping_key);
-                tapping_key = (keyrecord_t){0};
+                clear_tapping_key();
                 debug_tapping_key();
                 return false;
             } else {
@@ -555,7 +560,7 @@ bool process_tapping(keyrecord_t *keyp) {
                     ac_dprintf("Tapping: End. last timeout tap release(>0).");
                     keyp->tap = tapping_key.tap;
                     process_record(keyp);
-                    tapping_key = (keyrecord_t){0};
+                    clear_tapping_key();
                     return true;
                 } else if (is_tap_record(keyp) && event.pressed) {
                     if (tapping_key.tap.count > 1) {
@@ -612,7 +617,7 @@ bool process_tapping(keyrecord_t *keyp) {
                     // Sequential tap can be interfered with other tap key.
 #    if defined(FLOW_TAP_TERM)
                     if (flow_tap_key_if_within_term(keyp, flow_tap_prev_time)) {
-                        tapping_key = (keyrecord_t){0};
+                        clear_tapping_key();
                         debug_tapping_key();
                         return true;
                     }
@@ -639,7 +644,7 @@ bool process_tapping(keyrecord_t *keyp) {
             ac_dprintf("Tapping: End(Timeout after releasing last tap): ");
             debug_event(event);
             ac_dprintf("\n");
-            tapping_key = (keyrecord_t){0};
+            clear_tapping_key();
             debug_tapping_key();
             return false;
         }

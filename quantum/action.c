@@ -277,7 +277,28 @@ void process_record_tap_hint(keyrecord_t *record) {
  *
  * FIXME: Needs documentation.
  */
+#ifdef ACTION_ONESHOT_NONREENTRANT
+// Static-frame targets cannot recurse into process_record. Only a press can
+// request a synthetic release, so a second pass always finishes the action.
+static bool release_oneshot;
+static void process_record_once(keyrecord_t *record);
+
 void process_record(keyrecord_t *record) {
+    process_record_once(record);
+    if (release_oneshot) {
+        release_oneshot       = false;
+        record->event.pressed = false;
+        layer_on(get_oneshot_layer());
+        process_record_once(record);
+        layer_off(get_oneshot_layer());
+        post_process_record_quantum(record);
+    }
+}
+
+static void process_record_once(keyrecord_t *record) {
+#else
+void process_record(keyrecord_t *record) {
+#endif
     if (IS_NOEVENT(record->event)) {
         return;
     }
@@ -300,6 +321,9 @@ void process_record(keyrecord_t *record) {
     }
 
     process_record_handler(record);
+#ifdef ACTION_ONESHOT_NONREENTRANT
+    if (release_oneshot) return; // Finish the press after the release hooks.
+#endif
     post_process_record_quantum(record);
 }
 
@@ -907,10 +931,14 @@ void process_action(keyrecord_t *record, action_t action) {
      * key before we leave the layer or no key up event will be generated.
      */
     if (do_release_oneshot && !(get_oneshot_layer_state() & ONESHOT_PRESSED)) {
+#    ifdef ACTION_ONESHOT_NONREENTRANT
+        release_oneshot = true;
+#    else
         record->event.pressed = false;
         layer_on(get_oneshot_layer());
         process_record(record);
         layer_off(get_oneshot_layer());
+#    endif
     }
 #endif
 }
@@ -1204,19 +1232,10 @@ bool is_tap_action(action_t action) {
 }
 
 uint16_t get_tap_keycode(uint16_t keycode) {
-    switch (keycode) {
-        case QK_MOD_TAP ... QK_MOD_TAP_MAX:
-            return QK_MOD_TAP_GET_TAP_KEYCODE(keycode);
-        case QK_LAYER_TAP ... QK_LAYER_TAP_MAX:
-            return QK_LAYER_TAP_GET_TAP_KEYCODE(keycode);
-        case QK_SWAP_HANDS ... QK_SWAP_HANDS_MAX:
-            // IS_SWAP_HANDS_KEYCODE() tests for the special action keycodes
-            // like SH_TOGG, SH_TT, ..., which overlap the SH_T(kc) range.
-            if (!IS_SWAP_HANDS_KEYCODE(keycode)) {
-                return QK_SWAP_HANDS_GET_TAP_KEYCODE(keycode);
-            }
-            break;
-    }
+    if (IS_QK_MOD_TAP(keycode)) return QK_MOD_TAP_GET_TAP_KEYCODE(keycode);
+    if (IS_QK_LAYER_TAP(keycode)) return QK_LAYER_TAP_GET_TAP_KEYCODE(keycode);
+    // Special actions such as SH_TOGG and SH_TT overlap the SH_T(kc) range.
+    if (IS_QK_SWAP_HANDS(keycode) && !IS_SWAP_HANDS_KEYCODE(keycode)) return QK_SWAP_HANDS_GET_TAP_KEYCODE(keycode);
     return keycode;
 }
 
