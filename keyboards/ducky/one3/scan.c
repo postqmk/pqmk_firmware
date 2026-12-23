@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include QMK_KEYBOARD_H
 #include "pdio.h"
+#include "rgb.h"
 
 #if !defined(MATRIX_UNSELECT_DRIVE_HIGH) || DIODE_DIRECTION != COL2ROW
 #    error "Fixed row outputs require driven-high COL2ROW scanning"
@@ -70,6 +71,9 @@ void matrix_output_unselect_delay(uint8_t row, bool pressed) {
 }
 
 bool matrix_scan_custom(matrix_row_t current[]) {
+#ifdef CONFIRMATION_ASYNC_FLUSH
+    ducky_rgb_confirm();
+#endif
     matrix_row_t changes = 0;
     for (uint8_t row = 0; row < MATRIX_ROWS; ++row) {
         pin_t pin = rows[row];

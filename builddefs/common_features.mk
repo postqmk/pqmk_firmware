@@ -309,7 +309,8 @@ ifeq ($(strip $(SUPERLUMI_ENABLE)), yes)
     ifeq ($(filter $(SUPERLUMI_STORAGE),$(VALID_SUPERLUMI_STORAGE_TYPES)),)
         $(call CATASTROPHIC_ERROR,Invalid SUPERLUMI_STORAGE,SUPERLUMI_STORAGE="$(SUPERLUMI_STORAGE)" is not a valid storage type)
     endif
-    OPT_DEFS += -DSUPERLUMI_ENABLE
+    OPT_DEFS += -DSUPERLUMI_ENABLE -DCONFIRMATION_ENABLE
+    SRC += $(QUANTUM_DIR)/confirmation/confirmation.c
     RAW_ENABLE := yes
     COMMON_VPATH += $(QUANTUM_DIR)/superlumi
     SRC += $(QUANTUM_DIR)/superlumi/superlumi_vm.c

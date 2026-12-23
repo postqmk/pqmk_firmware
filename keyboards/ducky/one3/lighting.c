@@ -25,6 +25,23 @@ static volatile bool    pending, initialized;
 static bool             running;
 static uint8_t          row;
 
+#    ifdef CONFIRMATION_ASYNC_FLUSH
+#        include "confirmation/confirmation.h"
+// Only the foreground calls the confirmation engine. A queued frame
+// counts once every row has had a display slot, including dark rows.
+static volatile bool displayed;
+static bool          queued;
+
+void ducky_rgb_confirm(void) {
+    if (!initialized) {
+        confirmation_lighting_off();
+    } else if (queued && !pending && displayed) {
+        queued = false;
+        confirmation_flushed();
+    }
+}
+#    endif
+
 #    ifdef ONE3_INDICATOR_COUNT
 // Sparse effects retain colors[] across frames. Keep the non-black lock
 // and status LEDs separate so switching one off reveals the original pixel.
@@ -56,6 +73,13 @@ static void flush(void) {
     // Discard the overlays even if this frame misses its refresh slot.
     uint8_t count   = indicator_count;
     indicator_count = 0;
+#    endif
+#    ifdef CONFIRMATION_ASYNC_FLUSH
+    // Leave the in-flight prompt intact until all its rows have run.
+    if (queued) {
+        ducky_rgb_confirm();
+        if (queued) return;
+    }
 #    endif
     if (!initialized || pending) return;
     unsigned back = front ^ 1;
@@ -91,6 +115,9 @@ static void flush(void) {
     lit[back] = mask;
     __DMB();
     pending = true;
+#    ifdef CONFIRMATION_ASYNC_FLUSH
+    queued = confirmation_queued();
+#    endif
     if (mask && !(TIMER1->CTL & TIMER_CTL_CNTEN_Msk)) TIMER1->CTL |= TIMER_CTL_CNTEN_Msk;
 }
 
@@ -141,7 +168,12 @@ static void blank(void) {
 }
 
 static inline void advance_row(void) {
-    if (++row == MATRIX_ROWS) row = 0;
+    if (++row == MATRIX_ROWS) {
+        row = 0;
+#    ifdef CONFIRMATION_ASYNC_FLUSH
+        displayed = true;
+#    endif
+    }
 }
 
 static void finish_row(void) {
@@ -205,6 +237,9 @@ PORT_FAST_IRQ_HANDLER(NUC126_TIM2_HANDLER) {
     // illuminated indicator can restart refresh without changing RGB mode.
     if (!row && pending) {
         front ^= 1;
+#    ifdef CONFIRMATION_ASYNC_FLUSH
+        displayed = !lit[front]; // A blank frame shuts down refresh below.
+#    endif
         pending = false;
     }
     if (!lit[front]) {

@@ -23,8 +23,8 @@
 #ifdef OS_DETECTION_ENABLE
 #    include "os_detection.h"
 #endif
-#ifdef SUPERLUMI_ENABLE
-#    include "superlumi.h"
+#ifdef CONFIRMATION_ENABLE
+#    include "confirmation/confirmation.h"
 #endif
 
 static struct usb_device_state usb_device_state = {.idle_rate = 0, .leds = 0, .protocol = USB_PROTOCOL_REPORT, .configure_state = USB_DEVICE_STATE_NO_INIT};
@@ -50,40 +50,40 @@ static void notify_usb_device_state_change(struct usb_device_state usb_device_st
 }
 
 void usb_device_state_set_configuration(bool is_configured, uint8_t configuration_number) {
-#ifdef SUPERLUMI_ENABLE
-    superlumi_cancel_upload();
+#ifdef CONFIRMATION_ENABLE
+    confirmation_cancel_upload();
 #endif
     usb_device_state.configure_state = is_configured ? USB_DEVICE_STATE_CONFIGURED : USB_DEVICE_STATE_INIT;
     notify_usb_device_state_change(usb_device_state);
 }
 
 void usb_device_state_set_suspend(bool is_configured, uint8_t configuration_number) {
-#ifdef SUPERLUMI_ENABLE
-    superlumi_cancel_upload();
+#ifdef CONFIRMATION_ENABLE
+    confirmation_cancel_upload();
 #endif
     usb_device_state.configure_state = USB_DEVICE_STATE_SUSPEND;
     notify_usb_device_state_change(usb_device_state);
 }
 
 void usb_device_state_set_resume(bool is_configured, uint8_t configuration_number) {
-#ifdef SUPERLUMI_ENABLE
-    superlumi_cancel_upload();
+#ifdef CONFIRMATION_ENABLE
+    confirmation_cancel_upload();
 #endif
     usb_device_state.configure_state = is_configured ? USB_DEVICE_STATE_CONFIGURED : USB_DEVICE_STATE_INIT;
     notify_usb_device_state_change(usb_device_state);
 }
 
 void usb_device_state_set_reset(void) {
-#ifdef SUPERLUMI_ENABLE
-    superlumi_cancel_upload();
+#ifdef CONFIRMATION_ENABLE
+    confirmation_cancel_upload();
 #endif
     usb_device_state.configure_state = USB_DEVICE_STATE_INIT;
     notify_usb_device_state_change(usb_device_state);
 }
 
 void usb_device_state_init(void) {
-#ifdef SUPERLUMI_ENABLE
-    superlumi_cancel_upload();
+#ifdef CONFIRMATION_ENABLE
+    confirmation_cancel_upload();
 #endif
     usb_device_state.configure_state = USB_DEVICE_STATE_INIT;
     notify_usb_device_state_change(usb_device_state);

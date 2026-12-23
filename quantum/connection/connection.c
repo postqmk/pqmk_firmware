@@ -4,8 +4,8 @@
 #include "eeconfig.h"
 #include "host.h"
 #include "util.h"
-#ifdef SUPERLUMI_ENABLE
-#    include "superlumi.h"
+#ifdef CONFIRMATION_ENABLE
+#    include "confirmation/confirmation.h"
 #endif
 
 #ifdef BLUETOOTH_ENABLE
@@ -126,8 +126,8 @@ __attribute__((weak)) void connection_host_changed_user(connection_host_t host) 
 __attribute__((weak)) void connection_host_changed_kb(connection_host_t host) {}
 
 static void handle_host_changed(void) {
-#ifdef SUPERLUMI_ENABLE
-    superlumi_cancel_upload(); // the upload may have come from the host the keyboard left
+#ifdef CONFIRMATION_ENABLE
+    confirmation_cancel_upload(); // the upload may have come from the host the keyboard left
 #endif
     connection_host_changed_user(config.desired_host);
     connection_host_changed_kb(config.desired_host);
@@ -226,8 +226,8 @@ uint8_t connection_get_profile(connection_host_t host) {
 void connection_set_profile(connection_host_t host, uint8_t profile) {
     host_driver_t *driver = profile_driver(host);
     if (driver && profile < driver->profile_count) {
-#ifdef SUPERLUMI_ENABLE
-        superlumi_cancel_upload();
+#ifdef CONFIRMATION_ENABLE
+        confirmation_cancel_upload();
 #endif
         driver->set_profile(profile);
     }
@@ -236,8 +236,8 @@ void connection_set_profile(connection_host_t host, uint8_t profile) {
 void connection_next_profile(connection_host_t host) {
     host_driver_t *driver = profile_driver(host);
     if (driver) {
-#ifdef SUPERLUMI_ENABLE
-        superlumi_cancel_upload();
+#ifdef CONFIRMATION_ENABLE
+        confirmation_cancel_upload();
 #endif
         driver->set_profile((driver->get_profile() + 1) % driver->profile_count);
     }
@@ -246,8 +246,8 @@ void connection_next_profile(connection_host_t host) {
 void connection_prev_profile(connection_host_t host) {
     host_driver_t *driver = profile_driver(host);
     if (driver) {
-#ifdef SUPERLUMI_ENABLE
-        superlumi_cancel_upload();
+#ifdef CONFIRMATION_ENABLE
+        confirmation_cancel_upload();
 #endif
         uint8_t profile = driver->get_profile();
         driver->set_profile(profile ? profile - 1 : driver->profile_count - 1);
@@ -260,8 +260,8 @@ void connection_host_suspended(connection_host_t host, bool suspended) {
         return;
     }
     if (suspended) {
-#ifdef SUPERLUMI_ENABLE
-        superlumi_cancel_upload();
+#ifdef CONFIRMATION_ENABLE
+        confirmation_cancel_upload();
 #endif
         suspended_hosts |= (uint32_t)1 << index;
     } else {
@@ -275,8 +275,8 @@ bool connection_host_is_suspended(connection_host_t host) {
 }
 
 void connection_unpair(connection_host_t host) {
-#ifdef SUPERLUMI_ENABLE
-    superlumi_cancel_upload();
+#ifdef CONFIRMATION_ENABLE
+    confirmation_cancel_upload();
 #endif
     host_driver_t *driver = connection_get_host_driver(host);
     if (driver && driver->unpair) {

@@ -18,6 +18,7 @@ SOURCES = [
     'tests/superlumi/harness.c',
     'quantum/superlumi/superlumi_vm.c',
     'quantum/superlumi/superlumi.c',
+    'quantum/confirmation/confirmation.c',
     'quantum/color.c',
     'quantum/led_tables.c',
     'lib/lib8tion/lib8tion.c',

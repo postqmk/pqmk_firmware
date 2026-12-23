@@ -28,6 +28,9 @@
 #include <stdlib.h>
 
 #include <lib/lib8tion/lib8tion.h>
+#ifdef CONFIRMATION_ENABLE
+#    include "confirmation/confirmation.h"
+#endif
 #ifdef SUPERLUMI_ENABLE
 #    include "superlumi.h"
 #endif
@@ -477,7 +480,7 @@ static void rgb_task_flush(uint8_t effect) {
     rgb_task_state = SYNCING;
 }
 
-#ifdef SUPERLUMI_ENABLE
+#ifdef CONFIRMATION_ENABLE
 // Whether the computer the keyboard answers is still there: an upload waiting for its user ends when it's gone. The
 // active connection's driver, not host_get_driver(), which is always the protocol's (USB), connected or not.
 static bool host_connected(void) {
@@ -491,8 +494,11 @@ void rgb_matrix_task(void) {
 
     uint8_t effect = rgb_current_effect;
 
+#ifdef CONFIRMATION_ENABLE
+    if (!host_connected()) confirmation_cancel_upload();
+    confirmation_task(rgb_indicators_enabled(effect));
+#endif
 #ifdef SUPERLUMI_ENABLE
-    superlumi_task(rgb_indicators_enabled(effect) && host_connected());
     // A script's frame can take more than one render call; it carries on in slices on the passes in between
     if (effect == RGB_MATRIX_SCRIPT && rgb_task_state != RENDERING) sl_task();
 #endif
@@ -508,15 +514,15 @@ void rgb_matrix_task(void) {
                     rgb_matrix_indicators();
                 }
                 rgb_matrix_indicators_advanced(&rgb_effect_params);
-#ifdef SUPERLUMI_ENABLE
-                if (rgb_task_state == FLUSHING) superlumi_indicators(); // over every other indicator
+#ifdef CONFIRMATION_ENABLE
+                if (rgb_task_state == FLUSHING) confirmation_indicators(); // over every other indicator
 #endif
             }
             break;
         case FLUSHING:
             rgb_task_flush(effect);
-#ifdef SUPERLUMI_ENABLE
-            superlumi_flushed();
+#if defined(CONFIRMATION_ENABLE) && !defined(CONFIRMATION_ASYNC_FLUSH)
+            confirmation_flushed();
 #endif
             break;
         case SYNCING:
@@ -597,6 +603,8 @@ void rgb_matrix_init(void) {
     rgb_matrix_driver.init();
 #ifdef SUPERLUMI_ENABLE
     superlumi_init();
+#elif defined(CONFIRMATION_ENABLE)
+    confirmation_init();
 #endif
 
 #ifdef RGB_MATRIX_KEYREACTIVE_ENABLED
@@ -620,8 +628,8 @@ void rgb_matrix_init(void) {
 }
 
 void rgb_matrix_set_suspend_state(bool state) {
-#ifdef SUPERLUMI_ENABLE
-    if (state) superlumi_cancel_upload(); // nobody can see the confirm key blink
+#ifdef CONFIRMATION_ENABLE
+    if (state) confirmation_lighting_off(); // nobody can see the confirm key blink
 #endif
 #ifdef RGB_MATRIX_SLEEP
     if (state && !suspend_state) { // only run if turning off, and only once
@@ -639,8 +647,8 @@ bool rgb_matrix_get_suspend_state(void) {
 // The lighting goes off: nobody can see a confirm key blink any more. Right away, not on the next lighting pass, by
 // when it may be back on, or a key press may have ended the upload as an ordinary cancel
 static void lighting_off(void) {
-#if defined(SUPERLUMI_ENABLE)
-    superlumi_cancel_upload();
+#ifdef CONFIRMATION_ENABLE
+    confirmation_lighting_off();
 #endif
 }
 

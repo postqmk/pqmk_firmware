@@ -42,18 +42,17 @@ typedef enum {
     SUPERLUMI_STATUS_COOLDOWN    = 0x8B, // an upload just ended; try again shortly
 } superlumi_status_t;
 
-// How the keyboard confirms uploads (INFO byte 16)
-#define SUPERLUMI_CONFIRM_BY_NONE 0 // SUPERLUMI_INSECURE: uploads run straight away
-#define SUPERLUMI_CONFIRM_BY_KEY 1  // SUPERLUMI_CONFIRM_KEY: pressing the blinking key confirms them
-#define SUPERLUMI_CONFIRM_LOCKED 2  // no confirm key, or one without an LED: uploads are refused
-#define SUPERLUMI_CONFIRM_BY_KEYS 3 // SUPERLUMI_CONFIRM_KEY and SUPERLUMI_CONFIRM_WITH: pressing both blinking keys
-
+#include "confirmation/confirmation.h"
 #ifndef SUPERLUMI_CONFIRM_TIMEOUT
-#    define SUPERLUMI_CONFIRM_TIMEOUT 30000 // ms to wait for the confirm key
+#    define SUPERLUMI_CONFIRM_TIMEOUT CONFIRMATION_TIMEOUT
 #endif
 #ifndef SUPERLUMI_CONFIRM_COOLDOWN
-#    define SUPERLUMI_CONFIRM_COOLDOWN 2000 // ms after an upload ends before the next one can start
+#    define SUPERLUMI_CONFIRM_COOLDOWN CONFIRMATION_COOLDOWN
 #endif
+#define SUPERLUMI_CONFIRM_BY_NONE CONFIRMATION_BY_NONE
+#define SUPERLUMI_CONFIRM_BY_KEY CONFIRMATION_BY_KEY
+#define SUPERLUMI_CONFIRM_LOCKED CONFIRMATION_LOCKED
+#define SUPERLUMI_CONFIRM_BY_KEYS CONFIRMATION_BY_KEYS
 
 // Loads the saved script, if there is one. Called from rgb_matrix_init().
 void superlumi_init(void);
@@ -62,28 +61,12 @@ void superlumi_init(void);
 // VIA calls this. Keymaps with their own raw_hid_receive() can call it too.
 bool superlumi_raw_hid_receive(uint8_t *data, uint8_t length);
 
-// While an upload waits for confirmation: answers it with a key event, and returns true if SuperLumi takes the event,
-// which then goes neither to key processing nor to the lighting. Called from matrix_task() for every matrix change.
-bool superlumi_key_event(uint8_t row, uint8_t col, bool pressed);
-
-// Decides a waiting upload from the matrix: confirms it, cancels it if it can't be answered on this pass
-// (can_answer false: the lighting draws no indicators, or the computer that uploaded is gone), and forgets taken keys
-// once they're up. Called from rgb_matrix_task() on every pass.
-void superlumi_task(bool can_answer);
-
-// Cancels an upload waiting for confirmation. Called on every change that could mean nobody is there to confirm it, or
-// that it's no longer theirs to confirm: the lighting not drawing indicators, sleep, USB suspend or reset, a change of
-// host, profile or power level.
-void superlumi_cancel_upload(void);
-
-// Blinks the confirm key while an upload waits for it. Called after every other indicator, once per frame.
-void superlumi_indicators(void);
-
-// The frame superlumi_indicators() drew reached the LEDs: its blink counts towards being seen. Called after every flush.
-void superlumi_flushed(void);
-
-// The keys SuperLumi took and that are still held, which scripts don't see held (NULL if none can be).
-const matrix_row_t *superlumi_hidden_keys(void);
+#define superlumi_task confirmation_task
+#define superlumi_indicators confirmation_indicators
+#define superlumi_key_event confirmation_key_event
+#define superlumi_cancel_upload confirmation_cancel_upload
+#define superlumi_hidden_keys confirmation_hidden_keys
+#define superlumi_flushed confirmation_flushed
 
 // Storage for the saved script; the spi_flash backend implements these (SUPERLUMI_STORAGE = spi_flash).
 // Without a backend, saving reports SUPERLUMI_STATUS_NO_STORAGE.

@@ -15,6 +15,9 @@
  */
 
 #include "quantum.h"
+#ifdef CONFIRMATION_ENABLE
+#    include "confirmation/confirmation.h"
+#endif
 #include "process_quantum.h"
 
 #ifdef SLEEP_LED_ENABLE
@@ -480,8 +483,8 @@ __attribute__((weak)) bool shutdown_kb(bool jump_to_bootloader) {
 void suspend_power_down_quantum(void) {
     suspend_power_down_modules();
     suspend_power_down_kb();
-#ifdef SUPERLUMI_ENABLE
-    superlumi_cancel_upload(); // whether or not the lighting goes dark, nobody is there to confirm it
+#ifdef CONFIRMATION_ENABLE
+    confirmation_cancel_upload(); // whether or not the lighting goes dark, nobody is there to confirm it
 #endif
 #ifndef NO_SUSPEND_POWER_DOWN
 // Turn off backlight
