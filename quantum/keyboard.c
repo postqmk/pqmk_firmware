@@ -593,12 +593,15 @@ void switch_events(uint8_t row, uint8_t col, bool pressed) {
  * internal QMK state machine.
  */
 static inline void generate_tick_event(void) {
+    // Tapping and one-shot timeouts are the only consumers of idle ticks.
+#if !defined(NO_ACTION_TAPPING) || !defined(NO_ACTION_ONESHOT)
     static uint16_t last_tick = 0;
     const uint16_t  now       = timer_read();
     if (TIMER_DIFF_16(now, last_tick) != 0) {
         action_exec(MAKE_TICK_EVENT);
         last_tick = now;
     }
+#endif
 }
 
 matrix_row_t matrix_previous[MATRIX_ROWS];
@@ -621,8 +624,11 @@ static bool matrix_task(void) {
     pqp_sample_edges();
 #endif
     bool matrix_changed = false;
-    for (uint8_t row = 0; row < MATRIX_ROWS && !matrix_changed; row++) {
-        matrix_changed |= matrix_previous[row] ^ matrix_get_row(row);
+    for (uint8_t row = 0; row < MATRIX_ROWS; row++) {
+        if (matrix_previous[row] != matrix_get_row(row)) {
+            matrix_changed = true;
+            break;
+        }
     }
 
     matrix_scan_perf_task();
