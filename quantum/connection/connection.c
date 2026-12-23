@@ -59,28 +59,25 @@ static uint32_t suspended_hosts = 0;
 STATIC_ASSERT(CORE_HOST_COUNT + CONNECTION_MAX_HOSTS <= 32, "Too many connection hosts to track their suspend state");
 
 static uint8_t host_index(connection_host_t host) {
-    for (uint8_t i = 0; i < host_count(); i++) {
-        if (host_at(i)->host == host) {
+    // Search each table directly so the compiler knows its address space.
+    for (uint8_t i = 0; i < CORE_HOST_COUNT; i++) {
+        if (core_hosts[i].host == host) {
             return i;
         }
     }
-    return CONNECTION_HOST_INVALID;
-}
-
-static const connection_host_entry_t *find_host(connection_host_t host) {
-    for (uint8_t i = 0; i < host_count(); i++) {
-        if (host_at(i)->host == host) {
-            return host_at(i);
+    for (uint8_t i = 0; i < kb_host_count; i++) {
+        if (kb_hosts[i].host == host) {
+            return CORE_HOST_COUNT + i;
         }
     }
-    return NULL;
+    return CONNECTION_HOST_INVALID;
 }
 
 bool connection_register_host(connection_host_t host, host_driver_t *driver) {
     if (!driver || host == CONNECTION_HOST_AUTO || host == CONNECTION_HOST_NONE || host == CONNECTION_HOST_INVALID) {
         return false;
     }
-    if (find_host(host) || kb_host_count >= CONNECTION_MAX_HOSTS) {
+    if (host_index(host) != CONNECTION_HOST_INVALID || kb_host_count >= CONNECTION_MAX_HOSTS) {
         return false;
     }
 
@@ -89,15 +86,16 @@ bool connection_register_host(connection_host_t host, host_driver_t *driver) {
 }
 
 bool connection_host_is_available(connection_host_t host) {
-    return host == CONNECTION_HOST_AUTO || host == CONNECTION_HOST_NONE || find_host(host) != NULL;
+    return host == CONNECTION_HOST_AUTO || host == CONNECTION_HOST_NONE || host_index(host) != CONNECTION_HOST_INVALID;
 }
 
 host_driver_t *connection_get_host_driver(connection_host_t host) {
-    const connection_host_entry_t *entry = find_host(host);
-    if (!entry) {
+    uint8_t index = host_index(host);
+    if (index == CONNECTION_HOST_INVALID) {
         return NULL;
     }
-    return entry->driver ? entry->driver : host_get_driver();
+    host_driver_t *driver = host_at(index)->driver;
+    return driver ? driver : host_get_driver();
 }
 
 // Hosts that next/prev cycle through: 'auto', then every available host.
@@ -239,7 +237,8 @@ void connection_next_profile(connection_host_t host) {
 #ifdef CONFIRMATION_ENABLE
         confirmation_cancel_upload();
 #endif
-        driver->set_profile((driver->get_profile() + 1) % driver->profile_count);
+        uint8_t next = driver->get_profile() + 1;
+        driver->set_profile(next < driver->profile_count ? next : 0);
     }
 }
 
