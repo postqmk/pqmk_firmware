@@ -570,3 +570,18 @@ define GEN_FILES
 $1: generated-files
 endef
 $(foreach O,$(OBJ),$(eval $(call GEN_FILES,$(patsubst %.a,%.o,$(O)))))
+
+# Evaluate PQP limits with exactly the target's headers and defines, without running target code.
+ifeq ($(strip $(PQP_ENABLE)),yes)
+PQP_META := $(INTERMEDIATE_OUTPUT)/src/pqp_meta
+$(INTERMEDIATE_OUTPUT)/quantum/pqp/pqp.o: $(INTERMEDIATE_OUTPUT)/src/pqp_generated.h
+# Command-line feature overrides change the directory even if no input file
+# changed. The generator preserves the header timestamp for identical bytes.
+.PHONY: pqp-force-metadata
+$(INTERMEDIATE_OUTPUT)/src/pqp_generated.h: generated-files pqp-force-metadata
+	@$(CC) $($(INTERMEDIATE_OUTPUT)_CFLAGS) -fno-lto -c quantum/pqp/metadata.c -o $(PQP_META).o
+	@$(OBJCOPY) -j .pqpmeta -O binary $(PQP_META).o $(PQP_META).bin
+	@$(OBJCOPY) -j .pqpeffects -O binary $(PQP_META).o $(PQP_META).effects
+	@$(OBJCOPY) -j .pqpleds -O binary $(PQP_META).o $(PQP_META).leds
+	@$(QMK_BIN) generate-pqp -kb $(KEYBOARD) -km $(KEYMAP) --metadata $(PQP_META).bin -o $@
+endif
