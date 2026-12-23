@@ -2,6 +2,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "superlumi.h"
+#ifdef PQP_ENABLE
+#    include "pqp/pqp.h"
+#    ifdef SUPERLUMI_INSECURE
+#        error PQP requires physical confirmation
+#    endif
+#endif
 
 #include <string.h>
 
@@ -123,8 +129,18 @@ static uint8_t save_script(void) {
         if (!superlumi_storage_write(running, length)) return SUPERLUMI_STATUS_STORAGE;
         stored = STORED_RUNNING;
     }
+#ifdef PQP_ENABLE
+    // Select the script at boot without committing unrelated live previews.
+    rgb_config_t saved;
+    eeconfig_read_rgb_matrix(&saved);
+    saved.enable = true;
+    saved.mode   = RGB_MATRIX_SCRIPT;
+    rgb_matrix_mode_noeeprom(saved.mode);
+    eeconfig_update_rgb_matrix(&saved);
+#else
     rgb_matrix_mode(RGB_MATRIX_SCRIPT);
     eeconfig_force_flush_rgb_matrix(); // now, not later: the saved script and its mode go together
+#endif
     return SUPERLUMI_STATUS_OK;
 }
 
@@ -142,14 +158,30 @@ static uint8_t erase_script(void) {
     rgb_config_t saved;
     eeconfig_read_rgb_matrix(&saved);
     if (saved.mode == RGB_MATRIX_SCRIPT) {
+#ifdef PQP_ENABLE
+        saved.mode = RGB_MATRIX_DEFAULT_MODE;
+        rgb_matrix_mode_noeeprom(saved.mode);
+        eeconfig_update_rgb_matrix(&saved);
+#else
         rgb_matrix_mode(RGB_MATRIX_DEFAULT_MODE);
         eeconfig_force_flush_rgb_matrix();
+#endif
     } else if (rgb_matrix_get_mode() == RGB_MATRIX_SCRIPT) {
         rgb_matrix_mode_noeeprom(saved.mode);
     }
     return storage ? SUPERLUMI_STATUS_OK : SUPERLUMI_STATUS_NO_STORAGE;
 }
 
+#ifdef PQP_ENABLE
+uint8_t *superlumi_upload_buffer(void) { return upload; }
+
+uint8_t pqp_run(uint16_t size) {
+    upload_length = size;
+    return start_upload();
+}
+
+uint8_t pqp_store(bool erase) { return erase ? erase_script() : save_script(); }
+#else
 uint8_t confirmation_apply(void) { return start_upload(); }
 
 bool superlumi_raw_hid_receive(uint8_t *data, uint8_t length) {
@@ -286,6 +318,7 @@ bool superlumi_raw_hid_receive(uint8_t *data, uint8_t length) {
     return true;
 }
 
+#endif
 
 void superlumi_init(void) {
     upload_length = 0;

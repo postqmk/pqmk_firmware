@@ -674,6 +674,36 @@ ifeq ($(strip $(LED_TABLES)), yes)
     SRC += $(QUANTUM_DIR)/led_tables.c
 endif
 
+ifeq ($(strip $(PQP_ENABLE)),yes)
+    ifneq ($(filter yes,$(VIA_ENABLE) $(RAW_HID_BOOTLOADER_ENABLE) $(SUPERLUMI_INSECURE)),)
+        $(error PQP owns raw HID and cannot coexist with VIA or insecure legacy commands)
+    endif
+    RAW_ENABLE := yes
+
+    ifneq ($(strip $(PQP_STATIC_LAYERS)),)
+        OPT_DEFS += -DPQP_STATIC_LAYERS=$(PQP_STATIC_LAYERS)
+    else
+        DYNAMIC_KEYMAP_ENABLE := yes
+    endif
+    BOOTMAGIC_ENABLE := yes
+    TRI_LAYER_ENABLE := yes
+    OPT_DEFS += -DPQP_ENABLE -DDEBUG_MATRIX_SCAN_RATE
+    SRC += $(QUANTUM_DIR)/pqp/pqp.c
+    ifeq ($(strip $(PQP_POWER_ENABLE)),yes)
+        ifneq ($(strip $(LOW_POWER_ENABLE)),yes)
+            $(error PQP_POWER_ENABLE requires LOW_POWER_ENABLE)
+        endif
+        OPT_DEFS += -DPQP_POWER_ENABLE -DLOW_POWER_RUNTIME_CONFIG
+    endif
+    ifeq ($(strip $(PQP_TEST_ANALOG)),yes)
+        OPT_DEFS += -DPQP_ANALOG
+        SRC += tests/pqp/analog.c
+    endif
+    ifeq ($(strip $(PQP_BOOTLOADER_ENABLE)),yes)
+        OPT_DEFS += -DPQP_BOOTLOADER_ENABLE
+    endif
+endif
+
 ifeq ($(strip $(VIA_ENABLE)), yes)
     DYNAMIC_KEYMAP_ENABLE := yes
     RAW_ENABLE := yes

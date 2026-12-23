@@ -4,6 +4,12 @@
 #include "rgb_matrix.h"
 #include "confirmation.h"
 #include "timer.h"
+#ifdef PQP_ENABLE
+#    include "pqp/pqp.h"
+#    ifdef SUPERLUMI_INSECURE
+#        error PQP requires physical confirmation
+#    endif
+#endif
 
 #if defined(CONFIRMATION_KEY)
 #    define CONFIRM_MODE CONFIRMATION_BY_KEY
@@ -53,7 +59,7 @@ uint8_t confirmation_mode(void) {
     return CONFIRM_MODE;
 }
 
-enum { BLINK_NONE, BLINK_DARK, BLINK_LIT };
+enum { BLINK_NONE, BLINK_DARK, BLINK_LIT, WATCH_LIT };
 #define BLINK_SEEN 500 // ms the blink has to show on the LEDs, both lit and dark, before the confirm key counts
 
 static uint8_t      confirm_status = CONFIRMATION_UNKNOWN; // PENDING while waiting, then how it went
@@ -68,7 +74,7 @@ static bool         blink_drawn;                           // a frame drew the b
 static uint8_t      frame_blink;                           // the blink the frame being flushed drew: one of BLINK_*
 static uint32_t     seen_since;                            // when the first frame with the blink lit reached the LEDs
 static bool         seen_lit, seen_dark;                   // frames with the blink lit, dark, reached the LEDs
-static bool         armed;                                 // the confirm key was up since the blink was seen
+static bool         armed;                                 // the required keys were up after the blink was seen
 static bool         blink_left;                            // the last frame drew the blink lit, which no frame has drawn over
 static bool         has_hidden;
 static matrix_row_t hidden[MATRIX_ROWS];                   // taken keys still down: not held for scripts
@@ -87,6 +93,9 @@ bool confirmation_queued(void) {
 #endif
 
 static void finish(uint8_t status) {
+#ifdef PQP_ENABLE
+    if (status == CONFIRMATION_CANCELLED) pqp_abort_upload();
+#endif
     confirm_status = status;
     status_since   = timer_read32();
 }
@@ -176,7 +185,13 @@ void confirmation_task(bool can_answer) {
         if ((matrix_get_row(row) & keys) != keys) all_keys = false;
         if (matrix_get_row(row) & ~keys) other_keys = true;
     }
-    if (!(matrix_get_row(CONFIRM_ROW) & ((matrix_row_t)1 << CONFIRM_COL))) {
+    bool released = !(matrix_get_row(CONFIRM_ROW) & ((matrix_row_t)1 << CONFIRM_COL));
+#if defined(PQP_ENABLE) && defined(CONFIRMATION_WITH)
+    // A companion held before consent still owes the old map a release.
+    // Require a fresh chord before PQP can replace its binding.
+    released = released && !(matrix_get_row(WITH_ROW) & ((matrix_row_t)1 << WITH_COL));
+#endif
+    if (released) {
         armed = true; // a press from now on is a fresh one
     } else if (other_keys) {
         armed = false;              // pressed with another key held: it has to be let go first
@@ -197,10 +212,18 @@ static void cancel_pending(void) {
 }
 
 void confirmation_lighting_off(void) {
+#ifdef PQP_ENABLE
+    pqp_cancel_visible();
+#endif
     cancel_pending();
 }
 
 void confirmation_cancel_upload(void) {
+#ifdef PQP_ENABLE
+    // A deferred command or WATCH has physical consent but still needs its host.
+    // Keep the result of an already committed upload and its cooldown.
+    if (pqp_cancel() && confirm_status == 0) confirm_status = CONFIRMATION_CANCELLED;
+#endif
     cancel_pending();
 }
 
@@ -211,6 +234,14 @@ static void draw_blink(uint8_t v) {
 }
 
 void confirmation_indicators(void) {
+#ifdef PQP_ENABLE
+    if (pqp_watching()) {
+        frame_blink = WATCH_LIT;
+        draw_blink(RGB_MATRIX_MAXIMUM_BRIGHTNESS);
+        blink_left = true;
+        return;
+    }
+#endif
     if (!confirmation_waiting()) {
         if (blink_left) draw_blink(0);
         blink_left = false;
@@ -239,6 +270,9 @@ void confirmation_flushed(void) {
 #else
     uint8_t blink = frame_blink;
     frame_blink   = BLINK_NONE;
+#endif
+#ifdef PQP_ENABLE
+    if (blink == WATCH_LIT) pqp_watch_flushed();
 #endif
     if (blink != BLINK_NONE && confirmation_waiting()) {
         if (blink == BLINK_LIT) {

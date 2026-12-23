@@ -19,6 +19,14 @@
 #    include "confirmation/confirmation.h"
 #endif
 #include "process_quantum.h"
+#if defined(PQP_ENABLE) && !defined(PQP_STATIC_LAYERS)
+#    include "dynamic_keymap.h"
+static bool process_pqp_macro(uint16_t code, keyrecord_t *record) {
+    if (!IS_QK_MACRO(code)) return true;
+    if (record->event.pressed) dynamic_keymap_macro_send(code - QK_MACRO);
+    return false;
+}
+#endif
 
 #ifdef SLEEP_LED_ENABLE
 #    include "sleep_led.h"
@@ -358,6 +366,8 @@ bool process_record_quantum(keyrecord_t *record) {
             process_record_kb(keycode, record) &&
 #if defined(VIA_ENABLE)
             process_record_via(keycode, record) &&
+#elif defined(PQP_ENABLE) && !defined(PQP_STATIC_LAYERS)
+            process_pqp_macro(keycode, record) &&
 #endif
 #if defined(SECURE_ENABLE)
             process_secure(keycode, record) &&

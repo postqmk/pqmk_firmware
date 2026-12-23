@@ -172,6 +172,15 @@ def test_bindings():
             validate(dict(subsystems=[dict(id=128, name='example.test', settings=settings)]))
 
 
+def test_registered_dispatch_cases():
+    import re
+    from qmk.pqp.bindings import COMMANDS
+
+    source = Path('quantum/pqp/pqp.c').read_text().split('static uint8_t dispatch(')[1]
+    cases = re.findall(r'case CMD_([A-Z_]+):', source)
+    assert sorted(cases) == sorted(name.upper() for name in COMMANDS)
+
+
 def test_confirm_does_not_prompt_on_readback_mismatch(monkeypatch):
     client = Client(Keyboard())
     monkeypatch.setattr(client, 'request', lambda *args: (4, b''))

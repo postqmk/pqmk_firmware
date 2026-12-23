@@ -3,6 +3,9 @@
 
 #include "raw_hid.h"
 #include "host.h"
+#ifdef PQP_ENABLE
+#    include "pqp/pqp.h"
+#endif
 #ifdef RAW_HID_BOOTLOADER_ENABLE
 #    include "quantum.h"
 #    include "timer.h"
@@ -29,6 +32,12 @@ void raw_hid_bootloader_task(void) {
 #endif
 
 void raw_hid_receive_from(host_driver_t *from, uint8_t *data, uint8_t length) {
+#ifdef PQP_ENABLE
+    if (length && data[0] == 0xF1) {
+        if (from && from == host_get_active_driver()) pqp_receive(data, length);
+        return;
+    }
+#endif
 #ifdef RAW_HID_BOOTLOADER_ENABLE
     // A development option: any program on the computer can restart the keyboard in its bootloader, and flash it.
     // Answered first, as it came, so the program knows; the restart comes from raw_hid_bootloader_task(), so the
@@ -60,7 +69,7 @@ __attribute__((weak)) void raw_hid_receive(uint8_t *data, uint8_t length) {
     // Users should #include "raw_hid.h" in their own code
     // and implement this function there. Leave this as weak linkage
     // so users can opt to not handle data coming in.
-#ifdef SUPERLUMI_ENABLE
+#if defined(SUPERLUMI_ENABLE) && !defined(PQP_ENABLE)
     if (superlumi_raw_hid_receive(data, length)) {
         raw_hid_send(data, length);
     }

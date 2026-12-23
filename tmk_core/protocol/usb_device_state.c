@@ -25,7 +25,18 @@
 #endif
 #ifdef CONFIRMATION_ENABLE
 #    include "confirmation/confirmation.h"
+#elif defined(PQP_ENABLE)
+#    include "pqp/pqp.h"
 #endif
+
+// Read-only PQP builds can subscribe to events without a confirmation engine.
+static void end_usb_session(void) {
+#ifdef CONFIRMATION_ENABLE
+    confirmation_cancel_upload();
+#elif defined(PQP_ENABLE)
+    pqp_cancel();
+#endif
+}
 
 static struct usb_device_state usb_device_state = {.idle_rate = 0, .leds = 0, .protocol = USB_PROTOCOL_REPORT, .configure_state = USB_DEVICE_STATE_NO_INIT};
 
@@ -50,41 +61,31 @@ static void notify_usb_device_state_change(struct usb_device_state usb_device_st
 }
 
 void usb_device_state_set_configuration(bool is_configured, uint8_t configuration_number) {
-#ifdef CONFIRMATION_ENABLE
-    confirmation_cancel_upload();
-#endif
+    end_usb_session();
     usb_device_state.configure_state = is_configured ? USB_DEVICE_STATE_CONFIGURED : USB_DEVICE_STATE_INIT;
     notify_usb_device_state_change(usb_device_state);
 }
 
 void usb_device_state_set_suspend(bool is_configured, uint8_t configuration_number) {
-#ifdef CONFIRMATION_ENABLE
-    confirmation_cancel_upload();
-#endif
+    end_usb_session();
     usb_device_state.configure_state = USB_DEVICE_STATE_SUSPEND;
     notify_usb_device_state_change(usb_device_state);
 }
 
 void usb_device_state_set_resume(bool is_configured, uint8_t configuration_number) {
-#ifdef CONFIRMATION_ENABLE
-    confirmation_cancel_upload();
-#endif
+    end_usb_session();
     usb_device_state.configure_state = is_configured ? USB_DEVICE_STATE_CONFIGURED : USB_DEVICE_STATE_INIT;
     notify_usb_device_state_change(usb_device_state);
 }
 
 void usb_device_state_set_reset(void) {
-#ifdef CONFIRMATION_ENABLE
-    confirmation_cancel_upload();
-#endif
+    end_usb_session();
     usb_device_state.configure_state = USB_DEVICE_STATE_INIT;
     notify_usb_device_state_change(usb_device_state);
 }
 
 void usb_device_state_init(void) {
-#ifdef CONFIRMATION_ENABLE
-    confirmation_cancel_upload();
-#endif
+    end_usb_session();
     usb_device_state.configure_state = USB_DEVICE_STATE_INIT;
     notify_usb_device_state_change(usb_device_state);
 }

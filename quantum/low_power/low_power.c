@@ -12,6 +12,9 @@
 #ifdef CONFIRMATION_ENABLE
 #    include "confirmation/confirmation.h"
 #endif
+#ifdef PQP_ENABLE
+#    include "pqp/pqp.h"
+#endif
 
 #ifndef LOW_POWER_SLEEP_TIMEOUT
 #    define LOW_POWER_SLEEP_TIMEOUT 300000
@@ -319,6 +322,10 @@ static void active_task(connection_host_t host, bool host_asleep) {
         if (host_asleep) {
             target = LOW_POWER_SLEEP;
         } else if (timeout && last_input_activity_elapsed() >= timeout && !powered_by_host(host)) {
+#ifdef PQP_ENABLE
+            // A transfer can outlast the idle timer. Host suspend and explicit requests still win.
+            if (pqp_transaction_active() || pqp_watching()) return;
+#endif
             target = LOW_POWER_SLEEP;
         }
     }

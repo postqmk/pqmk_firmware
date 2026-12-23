@@ -620,6 +620,16 @@ void console_task(void) {
 #endif /* CONSOLE_ENABLE */
 
 #ifdef RAW_ENABLE
+#    ifdef PQP_ENABLE
+// An unsolicited report must never block the scan loop or reset a queue
+// containing a command reply. Only the main thread produces raw reports.
+bool pqp_usb_idle(void) {
+    osalSysLock();
+    bool idle = usbGetDriverStateI(&USB_DRIVER) == USB_ACTIVE && obqIsEmptyI(&usb_endpoints_in[USB_ENDPOINT_IN_RAW].obqueue);
+    osalSysUnlock();
+    return idle;
+}
+#    endif
 void send_raw_hid(uint8_t *data, uint8_t length) {
     if (length != RAW_EPSIZE) {
         return;

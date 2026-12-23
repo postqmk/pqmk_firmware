@@ -17,6 +17,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <stdint.h>
 #include "keyboard.h"
+#ifdef PQP_ENABLE
+#    include "pqp/pqp.h"
+#endif
 #include "keycode_config.h"
 #include "matrix.h"
 #include "keymap_introspection.h"
@@ -490,6 +493,9 @@ void keyboard_init(void) {
 #endif
     matrix_init();
     quantum_init();
+#ifdef PQP_ENABLE
+    pqp_init();
+#endif
 #ifdef CONNECTION_ENABLE
     connection_init();
 #endif
@@ -611,6 +617,9 @@ static bool matrix_task(void) {
     }
 
     matrix_scan();
+#if defined(PQP_ENABLE) && defined(PQP_EXTENDED_DIAGNOSTICS)
+    pqp_sample_edges();
+#endif
     bool matrix_changed = false;
     for (uint8_t row = 0; row < MATRIX_ROWS && !matrix_changed; row++) {
         matrix_changed |= matrix_previous[row] ^ matrix_get_row(row);
@@ -828,5 +837,7 @@ void keyboard_task(void) {
 
 #ifdef RAW_HID_BOOTLOADER_ENABLE
     raw_hid_bootloader_task();
+#elif defined(PQP_ENABLE)
+    pqp_task();
 #endif
 }
