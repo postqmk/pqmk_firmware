@@ -24,6 +24,24 @@ using testing::InSequence;
 
 class ActionLayer : public TestFixture {};
 
+TEST_F(ActionLayer, SourceLayerCacheKeepsAdjacentEntriesIndependent) {
+    TestDriver driver;
+    for (uint8_t layer = 0; layer < MAX_LAYER; ++layer) {
+        for (uint8_t row = 0; row < MATRIX_ROWS; ++row) {
+            for (uint8_t col = 0; col < MATRIX_COLS; ++col) {
+                update_source_layers_cache({col, row}, (layer + row + col) % MAX_LAYER);
+            }
+        }
+        for (uint8_t row = 0; row < MATRIX_ROWS; ++row) {
+            for (uint8_t col = 0; col < MATRIX_COLS; ++col) {
+                EXPECT_EQ(read_source_layers_cache({col, row}), (layer + row + col) % MAX_LAYER);
+                update_source_layers_cache({col, row}, 0);
+            }
+        }
+    }
+    VERIFY_AND_CLEAR(driver);
+}
+
 TEST_F(ActionLayer, LayerStateDBG) {
     TestDriver driver;
 

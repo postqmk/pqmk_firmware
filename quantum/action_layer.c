@@ -249,10 +249,15 @@ uint8_t encoder_source_layers_cache[(NUM_ENCODERS + (CHAR_BIT)-1) / (CHAR_BIT)][
  * Updates the supplied cache when changing layers
  */
 void update_source_layers_cache_impl(uint8_t layer, uint16_t entry_number, uint8_t cache[][MAX_LAYER_BITS]) {
-    const uint16_t storage_idx = entry_number / (CHAR_BIT);
-    const uint8_t  storage_bit = entry_number % (CHAR_BIT);
-    for (uint8_t bit_number = 0; bit_number < MAX_LAYER_BITS; bit_number++) {
-        cache[storage_idx][bit_number] ^= (-((layer & (1U << bit_number)) != 0) ^ cache[storage_idx][bit_number]) & (1U << storage_bit);
+    uint8_t      *planes = cache[entry_number / CHAR_BIT];
+    const uint8_t mask   = 1U << (entry_number % CHAR_BIT);
+    for (uint8_t bit = 0; bit < MAX_LAYER_BITS; bit++) {
+        if (layer & 1) {
+            planes[bit] |= mask;
+        } else {
+            planes[bit] &= ~mask;
+        }
+        layer >>= 1;
     }
 }
 
@@ -261,14 +266,14 @@ void update_source_layers_cache_impl(uint8_t layer, uint16_t entry_number, uint8
  * reads the cached keys stored when the layer was changed
  */
 uint8_t read_source_layers_cache_impl(uint16_t entry_number, uint8_t cache[][MAX_LAYER_BITS]) {
-    const uint16_t storage_idx = entry_number / (CHAR_BIT);
-    const uint8_t  storage_bit = entry_number % (CHAR_BIT);
-    uint8_t        layer       = 0;
+    const uint8_t *planes = cache[entry_number / CHAR_BIT];
+    const uint8_t  mask   = 1U << (entry_number % CHAR_BIT);
+    uint8_t        layer  = 0;
 
-    for (uint8_t bit_number = 0; bit_number < MAX_LAYER_BITS; bit_number++) {
-        layer |= ((cache[storage_idx][bit_number] & (1U << storage_bit)) != 0) << bit_number;
+    // Reconstruct the layer from the most significant bit plane down.
+    for (uint8_t bit = MAX_LAYER_BITS; bit > 0; bit--) {
+        layer = (layer << 1) | ((planes[bit - 1] & mask) != 0);
     }
-
     return layer;
 }
 
@@ -386,9 +391,11 @@ static uint16_t read_keycode_cache(keypos_t key) {
  * event as they may get stuck otherwise.
  */
 action_t store_or_get_action(bool pressed, keypos_t key) {
+    // Keep union results in a local before returning them (SDCC 4.6).
 #if !defined(NO_ACTION_LAYER) && !defined(STRICT_LAYER_RELEASE)
     if (disable_action_cache) {
-        return layer_switch_get_action(key);
+        action_t action = layer_switch_get_action(key);
+        return action;
     }
 
     uint8_t layer;
@@ -414,19 +421,27 @@ action_t store_or_get_action(bool pressed, keypos_t key) {
         cache_used = (keycode != KC_NO);
 #    endif
     }
-#    ifndef KEYCODE_CACHE_ENABLE
-    return action_for_key(layer, key);
-#    else
+#    ifdef KEYCODE_CACHE_ENABLE
     if (cache_used) {
-        return action_for_keycode(keycode);
-    } else {
-        return action_for_key(layer, key);
+        action_t action = action_for_keycode(keycode);
+        return action;
     }
 #    endif
+    action_t action = action_for_key(layer, key);
 #else
-    return layer_switch_get_action(key);
+    action_t action = layer_switch_get_action(key);
 #endif
+    return action;
 }
+
+#ifndef NO_ACTION_LAYER
+// Keep the union return out of the layer search loop. SDCC 4.6 can
+// otherwise clobber the layer index when copying the returned action.
+static bool is_transparent_on_layer(uint8_t layer, keypos_t key) {
+    action_t action = action_for_key(layer, key);
+    return action.code == ACTION_TRANSPARENT;
+}
+#endif
 
 /** \brief Layer switch get layer
  *
@@ -434,15 +449,12 @@ action_t store_or_get_action(bool pressed, keypos_t key) {
  */
 uint8_t layer_switch_get_layer(keypos_t key) {
 #ifndef NO_ACTION_LAYER
-    action_t action;
-    action.code = ACTION_TRANSPARENT;
-
     layer_state_t layers = layer_state | default_layer_state;
     /* check top layer first */
-    for (int8_t i = MAX_LAYER - 1; i >= 0; i--) {
-        if (layers & ((layer_state_t)1 << i)) {
-            action = action_for_key(i, key);
-            if (action.code != ACTION_TRANSPARENT) {
+    layer_state_t mask = (layer_state_t)1 << (MAX_LAYER - 1);
+    for (int8_t i = MAX_LAYER - 1; i >= 0; i--, mask >>= 1) {
+        if (layers & mask) {
+            if (!is_transparent_on_layer(i, key)) {
                 return i;
             }
         }
@@ -459,7 +471,8 @@ uint8_t layer_switch_get_layer(keypos_t key) {
  * Gets action code based on key position
  */
 action_t layer_switch_get_action(keypos_t key) {
-    return action_for_key(layer_switch_get_layer(key), key);
+    action_t action = action_for_key(layer_switch_get_layer(key), key);
+    return action;
 }
 
 #ifndef NO_ACTION_LAYER
