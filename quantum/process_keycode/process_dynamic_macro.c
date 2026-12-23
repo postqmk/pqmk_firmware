@@ -100,7 +100,7 @@ static layer_state_t dm2_layer_state;
  * @param[out] macro_pointer The new macro buffer iterator.
  * @param[in]  macro_buffer  The macro buffer used to initialize macro_pointer.
  */
-void dynamic_macro_record_start(keyrecord_t **macro_pointer, keyrecord_t *macro_buffer, int8_t direction) {
+void dynamic_macro_record_start(dynamic_macro_event_t **macro_pointer, dynamic_macro_event_t *macro_buffer, int8_t direction) {
     dprintln("dynamic macro recording: started");
 
     dynamic_macro_record_start_kb(direction);
@@ -118,6 +118,7 @@ void dynamic_macro_record_start(keyrecord_t **macro_pointer, keyrecord_t *macro_
     *macro_pointer = macro_buffer;
 }
 
+#ifndef DYNAMIC_MACRO_CUSTOM_PLAYBACK
 /**
  * Play the dynamic macro.
  *
@@ -125,7 +126,7 @@ void dynamic_macro_record_start(keyrecord_t **macro_pointer, keyrecord_t *macro_
  * @param macro_end[in]    The element after the last macro buffer element.
  * @param direction[in]    Either +1 or -1, which way to iterate the buffer.
  */
-void dynamic_macro_play(keyrecord_t *macro_buffer, keyrecord_t *macro_end, int8_t direction) {
+void dynamic_macro_play(dynamic_macro_event_t *macro_buffer, dynamic_macro_event_t *macro_end, int8_t direction) {
     dprintf("dynamic macro: slot %d playback\n", DYNAMIC_MACRO_CURRENT_SLOT());
 
     layer_state_t saved_layer_state = layer_state;
@@ -142,7 +143,12 @@ void dynamic_macro_play(keyrecord_t *macro_buffer, keyrecord_t *macro_end, int8_
 #endif
 
     while (macro_buffer != macro_end) {
+#    ifdef DYNAMIC_MACRO_COMPACT
+        keyrecord_t event = dynamic_macro_unpack(*macro_buffer);
+        process_record(&event);
+#    else
         process_record(macro_buffer);
+#    endif
         macro_buffer += direction;
 #ifdef DYNAMIC_MACRO_DELAY
         wait_ms(DYNAMIC_MACRO_DELAY);
@@ -155,6 +161,7 @@ void dynamic_macro_play(keyrecord_t *macro_buffer, keyrecord_t *macro_end, int8_
 
     dynamic_macro_play_kb(direction);
 }
+#endif
 
 /**
  * Record a single key in a dynamic macro.
@@ -165,7 +172,12 @@ void dynamic_macro_play(keyrecord_t *macro_buffer, keyrecord_t *macro_end, int8_
  * @param direction[in]  Either +1 or -1, which way to iterate the buffer.
  * @param record[in]     The current keypress.
  */
-void dynamic_macro_record_key(keyrecord_t *macro_buffer, keyrecord_t **macro_pointer, keyrecord_t *macro2_end, int8_t direction, keyrecord_t *record) {
+void dynamic_macro_record_key(dynamic_macro_event_t *macro_buffer, dynamic_macro_event_t **macro_pointer, dynamic_macro_event_t *macro2_end, int8_t direction, keyrecord_t *record) {
+#ifdef DYNAMIC_MACRO_COMPACT
+    if (!IS_KEYEVENT(record->event) || record->event.key.row >= MATRIX_ROWS || record->event.key.col >= MATRIX_COLS) {
+        return;
+    }
+#endif
     /* If we've just started recording, ignore all the key releases. */
     if (!record->event.pressed && *macro_pointer == macro_buffer) {
         dprintln("dynamic macro: ignoring a leading key-up event");
@@ -176,7 +188,11 @@ void dynamic_macro_record_key(keyrecord_t *macro_buffer, keyrecord_t **macro_poi
      * is safe to use before overwriting the other macro.
      */
     if (*macro_pointer - direction != macro2_end) {
+#ifdef DYNAMIC_MACRO_COMPACT
+        **macro_pointer = (record->event.pressed ? 0x80 : 0) | (record->event.key.row * MATRIX_COLS + record->event.key.col);
+#else
         **macro_pointer = *record;
+#endif
         *macro_pointer += direction;
     }
     dynamic_macro_record_key_kb(direction, record);
@@ -184,17 +200,25 @@ void dynamic_macro_record_key(keyrecord_t *macro_buffer, keyrecord_t **macro_poi
     dprintf("dynamic macro: slot %d length: %d/%d\n", DYNAMIC_MACRO_CURRENT_SLOT(), DYNAMIC_MACRO_CURRENT_LENGTH(macro_buffer, *macro_pointer), DYNAMIC_MACRO_CURRENT_CAPACITY(macro_buffer, macro2_end));
 }
 
+static inline bool dynamic_macro_pressed(const dynamic_macro_event_t *event) {
+#ifdef DYNAMIC_MACRO_COMPACT
+    return *event & 0x80;
+#else
+    return event->event.pressed;
+#endif
+}
+
 /**
  * End recording of the dynamic macro. Essentially just update the
  * pointer to the end of the macro.
  */
-void dynamic_macro_record_end(keyrecord_t *macro_buffer, keyrecord_t *macro_pointer, int8_t direction, keyrecord_t **macro_end) {
+void dynamic_macro_record_end(dynamic_macro_event_t *macro_buffer, dynamic_macro_event_t *macro_pointer, int8_t direction, dynamic_macro_event_t **macro_end) {
     dynamic_macro_record_end_kb(direction);
 
     /* Do not save the keys being held when stopping the recording,
      * i.e. the keys used to access the layer DM_RSTP is on.
      */
-    while (macro_pointer != macro_buffer && (macro_pointer - direction)->event.pressed) {
+    while (macro_pointer != macro_buffer && dynamic_macro_pressed(macro_pointer - direction)) {
         dprintln("dynamic macro: trimming a trailing key-down event");
         macro_pointer -= direction;
     }
@@ -228,23 +252,31 @@ void dynamic_macro_record_end(keyrecord_t *macro_buffer, keyrecord_t *macro_poin
  * macros or one long macro and one short macro. Or even one empty
  * and one using the whole buffer.
  */
-static keyrecord_t macro_buffer[DYNAMIC_MACRO_SIZE];
+#ifdef DYNAMIC_MACRO_COMPACT
+// Reserve a valid end iterator before the first event for a full reverse
+// recording. The forward end can be one past the array.
+static dynamic_macro_event_t macro_storage[DYNAMIC_MACRO_SIZE + 1];
+#    define MACRO_START (macro_storage + 1)
+#else
+static dynamic_macro_event_t macro_buffer[DYNAMIC_MACRO_SIZE];
+#    define MACRO_START macro_buffer
+#endif
 
 /* Pointer to the first buffer element after the first macro.
  * Initially points to the very beginning of the buffer since the
  * macro is empty. */
-static keyrecord_t *macro_end = macro_buffer;
+static dynamic_macro_event_t *macro_end = MACRO_START;
 
 /* The other end of the macro buffer. Serves as the beginning of
  * the second macro. */
-static keyrecord_t *const r_macro_buffer = macro_buffer + DYNAMIC_MACRO_SIZE - 1;
+static dynamic_macro_event_t *const r_macro_buffer = MACRO_START + DYNAMIC_MACRO_SIZE - 1;
 
 /* Like macro_end but for the second macro. */
-static keyrecord_t *r_macro_end = macro_buffer + DYNAMIC_MACRO_SIZE - 1;
+static dynamic_macro_event_t *r_macro_end = MACRO_START + DYNAMIC_MACRO_SIZE - 1;
 
 /* A persistent pointer to the current macro position (iterator)
  * used during the recording. */
-static keyrecord_t *macro_pointer = NULL;
+static dynamic_macro_event_t *macro_pointer = NULL;
 
 /* 0   - no macro is being recorded right now
  * 1,2 - either macro 1 or 2 is being recorded */
@@ -256,7 +288,7 @@ static uint8_t macro_id = 0;
 void dynamic_macro_stop_recording(void) {
     switch (macro_id) {
         case 1:
-            dynamic_macro_record_end(macro_buffer, macro_pointer, +1, &macro_end);
+            dynamic_macro_record_end(MACRO_START, macro_pointer, +1, &macro_end);
             break;
         case 2:
             dynamic_macro_record_end(r_macro_buffer, macro_pointer, -1, &r_macro_end);
@@ -273,7 +305,7 @@ bool process_dynamic_macro(uint16_t keycode, keyrecord_t *record) {
         if (!record->event.pressed) {
             switch (keycode) {
                 case QK_DYNAMIC_MACRO_RECORD_START_1:
-                    dynamic_macro_record_start(&macro_pointer, macro_buffer, +1);
+                    dynamic_macro_record_start(&macro_pointer, MACRO_START, +1);
                     macro_id = 1;
                     return false;
                 case QK_DYNAMIC_MACRO_RECORD_START_2:
@@ -281,7 +313,7 @@ bool process_dynamic_macro(uint16_t keycode, keyrecord_t *record) {
                     macro_id = 2;
                     return false;
                 case QK_DYNAMIC_MACRO_PLAY_1:
-                    dynamic_macro_play(macro_buffer, macro_end, +1);
+                    dynamic_macro_play(MACRO_START, macro_end, +1);
                     return false;
                 case QK_DYNAMIC_MACRO_PLAY_2:
                     dynamic_macro_play(r_macro_buffer, r_macro_end, -1);
@@ -312,7 +344,7 @@ bool process_dynamic_macro(uint16_t keycode, keyrecord_t *record) {
                     /* Store the key in the macro buffer and process it normally. */
                     switch (macro_id) {
                         case 1:
-                            dynamic_macro_record_key(macro_buffer, &macro_pointer, r_macro_end, +1, record);
+                            dynamic_macro_record_key(MACRO_START, &macro_pointer, r_macro_end, +1, record);
                             break;
                         case 2:
                             dynamic_macro_record_key(r_macro_buffer, &macro_pointer, macro_end, -1, record);

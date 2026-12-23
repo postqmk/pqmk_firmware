@@ -35,6 +35,25 @@
 #    define DYNAMIC_MACRO_SIZE 128
 #endif
 
+// Opt-in for matrix-only recorders. Store a seven-bit position and the
+// press bit. Playback reconstructs a fresh event without tap or keycode data.
+#ifdef DYNAMIC_MACRO_COMPACT
+#    if MATRIX_ROWS * MATRIX_COLS > 128
+#        error "DYNAMIC_MACRO_COMPACT needs at most 128 matrix positions"
+#    endif
+typedef uint8_t dynamic_macro_event_t;
+
+static inline keyrecord_t dynamic_macro_unpack(dynamic_macro_event_t event) {
+    uint8_t pos = event & 0x7f;
+    return (keyrecord_t){.event = MAKE_KEYEVENT(pos / MATRIX_COLS, pos % MATRIX_COLS, event & 0x80)};
+}
+#else
+typedef keyrecord_t dynamic_macro_event_t;
+#endif
+
+// DYNAMIC_MACRO_CUSTOM_PLAYBACK lets a keymap schedule playback outside
+// process_record(). The exclusive end moves backwards for the second slot.
+void dynamic_macro_play(dynamic_macro_event_t *macro_buffer, dynamic_macro_event_t *macro_end, int8_t direction);
 void dynamic_macro_led_blink(void);
 bool process_dynamic_macro(uint16_t keycode, keyrecord_t *record);
 bool dynamic_macro_record_start_kb(int8_t direction);
