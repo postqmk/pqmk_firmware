@@ -1,11 +1,23 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // A transaction borrows one contiguous span from the destination. Until
 // confirmation, only the staged blob can read it. No payload lives in PQP.
+#ifdef PQP_EEPROM_SHADOW
+#    include "eeprom_driver.h"
+static uint8_t *staged;
+
+void eeprom_shadow_revoked(void) {
+    confirmation_cancel_upload();
+}
+#else
 #    define staged superlumi_upload_buffer()
+#endif
 
 void pqp_abort_upload(void) {
 #ifdef LOW_POWER_ENABLE
     verifying = false;
+#endif
+#ifdef PQP_EEPROM_SHADOW
+    if (total && target >= BLOB(2, 0) && target <= BLOB(2, 2)) eeprom_shadow_abort();
 #endif
     total = 0;
 }
@@ -29,18 +41,30 @@ static bool writable(uint16_t id) {
     return id >= BLOB(2, 0) && id <= BLOB(2, 2) && blob_size(id) <= PQP_UPLOAD_CAPACITY;
 }
 
+#ifndef PQP_EEPROM_SHADOW
 static uint8_t map_write_failed(uint16_t count) {
-#ifdef EEPROM_WEAR_LEVELING
+#    ifdef EEPROM_WEAR_LEVELING
     // Key processing reads the cache immediately. Keep the marker invalid
     // even if publishing it failed, and undo the prefix without more I/O.
     wear_leveling_restore_cache_byte((uintptr_t)NVM, 0);
     for (uint16_t i = 0; i < count; ++i)
         wear_leveling_restore_cache_byte((uintptr_t)address(target, i), staged[i]);
-#endif
+#    endif
     return PQP_NO_STORAGE;
 }
+#endif
 
 static uint8_t commit_map(void) {
+#ifdef PQP_EEPROM_SHADOW
+    if (target != BLOB(2, 1)) {
+        // [lo, hi, ..., layout] -> [layout, hi, lo, ...]. High bytes
+        // are already in place. The macro suffix never moves.
+        uint8_t layout = staged[LAYOUT_OFFSET];
+        for (uint16_t i = LAYOUT_OFFSET; i; i -= 2) staged[i] = staged[i - 2];
+        staged[0] = layout;
+    }
+    if (!eeprom_shadow_commit()) return PQP_NO_STORAGE;
+#else
     if (!invalidate_map()) return PQP_NO_STORAGE;
     for (uint16_t i = 0; i < total; i++) {
         uint8_t *addr = address(target, i);
@@ -56,6 +80,7 @@ static uint8_t commit_map(void) {
     uint8_t marker[3];
     eeprom_read_block(marker, NVM, 3);
     if (storage_failed() || memcmp(marker, signature, 3)) return map_write_failed(total);
+#endif
     pqp_layout(eeprom_read_byte(NVM + 3));
     return PQP_OK;
 }
@@ -91,6 +116,18 @@ static uint8_t upload_begin(uint16_t id, uint16_t length) {
     if (!rgb_matrix_is_enabled()) return PQP_LOCKED;
     // Refuse before borrowing storage if COMMIT cannot yet ask for consent.
     if (confirmation_cooling_down()) return PQP_BUSY;
+#ifdef PQP_EEPROM_SHADOW
+    if (id >= BLOB(2, 0) && id <= BLOB(2, 2)) {
+        uint16_t start = id == BLOB(2, 1) ? DYNAMIC_KEYMAP_MACRO_EEPROM_ADDR : EECONFIG_SIZE + 3;
+        staged = eeprom_shadow_begin(start, length);
+        if (!staged) return PQP_NO_STORAGE;
+    }
+#    ifdef SUPERLUMI_ENABLE
+    else {
+        staged = superlumi_upload_buffer();
+    }
+#    endif
+#endif
     owner  = host_get_active_driver();
     target = id;
     total  = length;

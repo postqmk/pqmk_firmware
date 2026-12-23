@@ -679,7 +679,19 @@ ifeq ($(strip $(PQP_ENABLE)),yes)
         $(error PQP owns raw HID and cannot coexist with VIA or insecure legacy commands)
     endif
     RAW_ENABLE := yes
-
+    ifeq ($(strip $(PQP_EEPROM_SHADOW)),yes)
+        ifneq ($(strip $(PQP_STATIC_LAYERS)),)
+            $(error PQP_EEPROM_SHADOW requires a dynamic keymap)
+        endif
+        ifneq ($(strip $(RGB_MATRIX_ENABLE)),yes)
+            $(error PQP_EEPROM_SHADOW requires RGB Matrix for confirmation)
+        endif
+        OPT_DEFS += -DPQP_EEPROM_SHADOW -DEEPROM_SHADOW_ENABLE
+        ifneq ($(strip $(SUPERLUMI_ENABLE)),yes)
+            OPT_DEFS += -DCONFIRMATION_ENABLE
+            SRC += $(QUANTUM_DIR)/confirmation/confirmation.c
+        endif
+    endif
     ifneq ($(strip $(PQP_STATIC_LAYERS)),)
         OPT_DEFS += -DPQP_STATIC_LAYERS=$(PQP_STATIC_LAYERS)
     else

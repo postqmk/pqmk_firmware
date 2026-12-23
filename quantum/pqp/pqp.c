@@ -33,6 +33,9 @@
 #endif
 #ifdef CONFIRMATION_ENABLE
 #    include "confirmation/confirmation.h"
+#    if defined(PQP_EEPROM_SHADOW) && !defined(CONFIRMATION_KEY)
+#        error PQP_EEPROM_SHADOW requires a physical confirmation key
+#    endif
 #else
 #    if defined(PQP_BOOTLOADER_ENABLE) || defined(PQP_DYNAMIC) || defined(PQP_ANALOG) || defined(PQP_POWER_ENABLE)
 #        error This PQP profile needs physical confirmation

@@ -28,3 +28,16 @@ void eeprom_driver_erase(void);
 // skip identical cached bytes. Only a successful init or erase clears this.
 bool eeprom_wear_leveling_failed(void);
 #endif
+
+#ifdef EEPROM_SHADOW_ENABLE
+// Optional exclusive, foreground-only loan of a contiguous EEPROM range.
+// Begin establishes a durable baseline or returns NULL. Normal reads of
+// the range keep seeing that baseline until commit succeeds. Commit always
+// releases the loan, rolling back on failure. Abort is idempotent.
+// Unrelated writes remain live. A conflicting local write revokes the loan
+// and synchronously notifies the borrower before applying the local change.
+uint8_t *eeprom_shadow_begin(uint16_t offset, uint16_t length);
+bool     eeprom_shadow_commit(void);
+void     eeprom_shadow_abort(void);
+void     eeprom_shadow_revoked(void);
+#endif
