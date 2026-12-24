@@ -55,6 +55,11 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 bool eeconfig_is_enabled(void);
 bool eeconfig_is_disabled(void);
 
+// Reset a running keyboard without rebooting. Returns false if the
+// wear-leveling driver reports a storage failure.
+bool eeconfig_reset(void);
+
+// Initialise storage during startup, before host and lighting setup.
 void eeconfig_init(void);
 void eeconfig_init_quantum(void);
 void eeconfig_init_kb(void);

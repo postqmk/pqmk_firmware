@@ -103,7 +103,9 @@ To reset to the bootloader use `QK_BOOTLOADER` or `QK_BOOT` keycode or `reset_ke
 
 If you're having issues with Audio, RGB Underglow, backlighting or keys acting weird, then you can reset the EEPROM (persistent setting storage). To force an EEPROM reset, use the [`EE_CLR` keycode](quantum_keycodes) or [Bootmagic](features/bootmagic) functionality. If neither of those are an option, then you can use a custom macro to do so.
 
-To wipe the EEPROM, run `eeconfig_init()` from your function or macro to reset most of the settings to default.
+Call `eeconfig_reset()` from a function or macro to restore defaults without rebooting. It releases held keys, restores the keymap and debug flags, resets the layers and reapplies RGBLight settings. It returns `false` if the wear-leveling driver reports a storage failure.
+
+Use `eeconfig_init()` during startup, before the host and lighting drivers are ready.
 
 ## Tap random key
 

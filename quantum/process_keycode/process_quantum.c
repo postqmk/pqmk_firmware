@@ -56,7 +56,7 @@ bool process_quantum(uint16_t keycode, keyrecord_t *record) {
 #endif
             case QK_CLEAR_EEPROM:
 #ifdef NO_RESET
-                eeconfig_init();
+                eeconfig_reset();
 #else
                 eeconfig_disable();
                 soft_reset_keyboard();

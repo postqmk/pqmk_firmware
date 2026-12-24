@@ -4,8 +4,13 @@
 #include "debug.h"
 #include "eeconfig.h"
 #include "action_layer.h"
+#include "action_util.h"
 #include "nvm_eeconfig.h"
 #include "keycode_config.h"
+
+#ifdef EEPROM_WEAR_LEVELING
+#    include "eeprom_driver.h"
+#endif
 
 #ifdef BACKLIGHT_ENABLE
 #    include "backlight.h"
@@ -180,6 +185,37 @@ void eeconfig_init_quantum(void) {
 
 void eeconfig_init(void) {
     eeconfig_init_quantum();
+}
+
+bool eeconfig_reset(void) {
+#ifndef NO_ACTION_ONESHOT
+    // A pending modifier would be added to the release report itself.
+    clear_oneshot_mods();
+    clear_oneshot_locked_mods();
+    if (is_oneshot_layer_active()) reset_oneshot_layer();
+#    ifdef SWAP_HANDS_ENABLE
+    clear_oneshot_swaphands();
+#    endif
+#endif
+    // Release held keys using the old report format before changing NKRO.
+    clear_keyboard();
+    eeconfig_init();
+
+#ifdef RGBLIGHT_ENABLE
+    // Initialisation replaces the live config. Reapply it to the animation
+    // engine too, including stopping the timer when the default is off.
+    rgblight_enabled_noeeprom(rgblight_is_enabled());
+#endif
+#ifdef EEPROM_WEAR_LEVELING
+    // A failed write can leave unsaved bytes in the read cache.
+    if (eeprom_wear_leveling_failed()) return false;
+#endif
+
+    eeconfig_read_debug(&debug_config);
+    eeconfig_read_keymap(&keymap_config);
+    default_layer_set(eeconfig_read_default_layer());
+    layer_clear();
+    return true;
 }
 
 void eeconfig_enable(void) {

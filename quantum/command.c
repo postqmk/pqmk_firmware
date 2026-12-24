@@ -343,7 +343,7 @@ static bool command_common(uint8_t code) {
         // clear eeprom
         case MAGIC_KC(MAGIC_KEY_EEPROM_CLEAR):
             print("Clearing EEPROM\n");
-            eeconfig_init();
+            eeconfig_reset();
             break;
 
 #ifdef KEYBOARD_LOCK_ENABLE
