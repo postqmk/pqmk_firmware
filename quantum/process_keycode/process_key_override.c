@@ -198,7 +198,7 @@ const key_override_t *clear_active_override(const bool allow_reregister) {
     }
 
     // Then unregister the mod-free replacement key if desired
-    if (unregister_replacement) {
+    if (unregister_replacement && !IS_MODIFIER_KEYCODE(mod_free_replacement)) {
         if (IS_BASIC_KEYCODE(mod_free_replacement)) {
             del_key(mod_free_replacement);
         } else {
@@ -253,6 +253,14 @@ static bool check_activation_event(const key_override_t *override, const bool ke
             return false;
         }
     }
+}
+
+// Keep a modifier used as the replacement key with the other override
+// modifiers. It must survive trigger suppression without acquiring or
+// releasing the physical key's bit in real_mods.
+static void register_override_modifier(uint16_t replacement, uint8_t key) {
+    set_weak_override_mods(extract_mod_bits(replacement) | MOD_BIT(key));
+    send_keyboard_report();
 }
 
 /** Iterates through the list of key overrides and tries activating each, until it finds one that activates or reaches the end of overrides. Returns true if the key action for `keycode` should be sent */
@@ -379,6 +387,8 @@ static bool try_activating_override(const uint16_t keycode, const uint8_t layer,
                 key_override_printf("Deferring register replacement key\n");
                 schedule_deferred_register(mod_free_replacement);
                 send_keyboard_report();
+            } else if (IS_MODIFIER_KEYCODE(mod_free_replacement)) {
+                register_override_modifier(override->replacement, mod_free_replacement);
             } else {
                 send_keyboard_report();
                 // On macOS there seems to be a race condition when it comes to the keyboard report and consumer keycodes. It seems the OS may recognize a consumer keycode before an updated keyboard report, even if the keyboard report is actually sent before the consumer key. I assume it is some sort of race condition because it happens infrequently and very irregularly. Waiting for about at least 10ms between sending the keyboard report and sending the consumer code has shown to fix this.
@@ -413,7 +423,11 @@ void key_override_task(void) {
 
     if (timer_elapsed32(defer_reference_time) >= defer_delay) {
         key_override_printf("Registering deferred key\n");
-        register_code16(deferred_register);
+        if (active_override && IS_MODIFIER_KEYCODE(deferred_register)) {
+            register_override_modifier(active_override->replacement, deferred_register);
+        } else {
+            register_code16(deferred_register);
+        }
         deferred_register    = 0;
         defer_reference_time = 0;
         defer_delay          = 0;
