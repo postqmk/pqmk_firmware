@@ -19,9 +19,7 @@
 #include "keycodes.h"
 #include "send_string.h"
 
-#ifndef DYNAMIC_TAPPING_TERM_INCREMENT
-#    define DYNAMIC_TAPPING_TERM_INCREMENT 5
-#endif
+_Static_assert(DYNAMIC_TAPPING_TERM_MAX >= 1 && DYNAMIC_TAPPING_TERM_MAX <= UINT16_MAX, "Dynamic tapping term must fit in 16 bits");
 
 static void tapping_term_report(void) {
 #ifdef SEND_STRING_ENABLE
@@ -42,11 +40,11 @@ bool process_dynamic_tapping_term(uint16_t keycode, keyrecord_t *record) {
                 return false;
 
             case QK_DYNAMIC_TAPPING_TERM_UP:
-                g_tapping_term += DYNAMIC_TAPPING_TERM_INCREMENT;
+                g_tapping_term = MIN((uint32_t)g_tapping_term + DYNAMIC_TAPPING_TERM_INCREMENT, (uint32_t)DYNAMIC_TAPPING_TERM_MAX);
                 return false;
 
             case QK_DYNAMIC_TAPPING_TERM_DOWN:
-                g_tapping_term -= DYNAMIC_TAPPING_TERM_INCREMENT;
+                g_tapping_term = g_tapping_term > DYNAMIC_TAPPING_TERM_INCREMENT ? g_tapping_term - DYNAMIC_TAPPING_TERM_INCREMENT : 1;
                 return false;
         }
     }

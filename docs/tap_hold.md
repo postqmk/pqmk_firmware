@@ -94,6 +94,8 @@ Once you're satisfied with the current tapping term value, you can tap the `DT_P
 
 It's important to update `TAPPING_TERM` with the new value because the adjustments made using `DT_UP` and `DT_DOWN` are *not* persistent.
 
+The shortcuts stop at 1 ms and 65,535 ms. Set `DYNAMIC_TAPPING_TERM_MAX` in `config.h` to choose a lower upper limit.
+
 The value by which the tapping term increases or decreases when you tap `DT_UP` and `DT_DOWN` can be configured in `config.h` with `#define DYNAMIC_TAPPING_TERM_INCREMENT <new value>`. Note that the tapping term is *not* modified when *holding* down the tap term keys, so if you need to, for example, decrease the current tapping term by 50ms, you cannot just press down and hold `DT_DOWN`; you will have to tap it 10 times in a row with the default increment of 5ms.
 
 If you need more flexibility, nothing prevents you from defining your own custom keys to dynamically change the tapping term.

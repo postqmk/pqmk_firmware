@@ -24,4 +24,8 @@
 #    define DYNAMIC_TAPPING_TERM_INCREMENT 5
 #endif
 
+#ifndef DYNAMIC_TAPPING_TERM_MAX
+#    define DYNAMIC_TAPPING_TERM_MAX UINT16_MAX
+#endif
+
 bool process_dynamic_tapping_term(uint16_t keycode, keyrecord_t *record);
