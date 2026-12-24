@@ -221,6 +221,11 @@ void send_char_with_delay(char ascii_code, uint8_t interval) {
     }
 #endif
 
+    // Only text goes through the ASCII tables. Binary command operands use the full byte.
+    if ((uint8_t)ascii_code >= sizeof(ascii_to_keycode_lut)) {
+        return;
+    }
+
     uint8_t keycode    = pgm_read_byte(&ascii_to_keycode_lut[(uint8_t)ascii_code]);
     bool    is_shifted = PGM_LOADBIT(ascii_to_shift_lut, (uint8_t)ascii_code);
     bool    is_altgred = PGM_LOADBIT(ascii_to_altgr_lut, (uint8_t)ascii_code);
