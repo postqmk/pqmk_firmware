@@ -1110,6 +1110,9 @@ __attribute__((weak)) void unregister_weak_mods(uint8_t mods) {
  * FIXME: Needs documentation.
  */
 void clear_keyboard(void) {
+#ifdef TAP_DANCE_ENABLE
+    tap_dance_cancel_pending();
+#endif
     clear_mods();
     clear_keys();
 #ifdef KEY_OVERRIDE_ENABLE

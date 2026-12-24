@@ -432,3 +432,32 @@ TEST_F(TapDance, DanceFnAdvancedWithReleaseAndFinish) {
     EXPECT_EMPTY_REPORT(driver);
     run_one_scan_loop();
 }
+
+TEST_F(TapDance, ClearCancelsPendingTapAndFreesSlot) {
+    TestDriver driver;
+    KeymapKey  dance(0, 1, 0, TD(TD_ESC_CAPS));
+    set_keymap({dance});
+
+    for (bool held : {true, false}) {
+        EXPECT_NO_REPORT(driver);
+        dance.press();
+        run_one_scan_loop();
+        if (!held) {
+            dance.release();
+            run_one_scan_loop();
+        }
+        clear_keyboard();
+        if (held) {
+            dance.release();
+            run_one_scan_loop();
+        }
+        idle_for(TAPPING_TERM + 1);
+        VERIFY_AND_CLEAR(driver);
+
+        EXPECT_REPORT(driver, (KC_ESC));
+        EXPECT_EMPTY_REPORT(driver);
+        tap_key(dance);
+        idle_for(TAPPING_TERM + 1);
+        VERIFY_AND_CLEAR(driver);
+    }
+}

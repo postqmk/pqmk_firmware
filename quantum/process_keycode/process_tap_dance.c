@@ -80,6 +80,7 @@ void tap_dance_pair_finished(tap_dance_state_t *state, void *user_data) {
 }
 
 void tap_dance_pair_reset(tap_dance_state_t *state, void *user_data) {
+    if (!state->finished) return; // A cancelled tap never registered its output.
     tap_dance_pair_t *pair = (tap_dance_pair_t *)user_data;
 
     if (state->count == 1) {
@@ -110,6 +111,7 @@ void tap_dance_dual_role_finished(tap_dance_state_t *state, void *user_data) {
 }
 
 void tap_dance_dual_role_reset(tap_dance_state_t *state, void *user_data) {
+    if (!state->finished) return;
     tap_dance_dual_role_t *pair = (tap_dance_dual_role_t *)user_data;
 
     if (state->count == 1) {
@@ -247,4 +249,15 @@ void tap_dance_task(void) {
 void reset_tap_dance(tap_dance_state_t *state) {
     active_td = 0;
     process_tap_dance_action_on_reset(tap_dance_get(state->index), state);
+}
+
+// A pending dance must not type after a host handoff or a settings reset.
+// Reset custom actions without finishing the tap. A finished dance can
+// already be running its callback and still owns its normal release.
+void tap_dance_cancel_pending(void) {
+    if (!active_td) return;
+    tap_dance_state_t *state = tap_dance_get_state(QK_TAP_DANCE_GET_INDEX(active_td));
+    if (state && !state->finished) {
+        reset_tap_dance(state);
+    }
 }
