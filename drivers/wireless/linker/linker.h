@@ -25,6 +25,9 @@
  */
 void linker_init(uint8_t bt_profile);
 
+// Apply a stored preference without writing it back via the board callback.
+void linker_restore_bt_profile(uint8_t profile);
+
 /**
  * The module has booted: switch it to the active host. Until then, host changes
  * aren't passed on to the module.

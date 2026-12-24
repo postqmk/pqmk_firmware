@@ -261,15 +261,19 @@ static uint8_t bt_get_profile(void) {
     return bt_profile;
 }
 
+void linker_restore_bt_profile(uint8_t profile) {
+    bt_profile = profile < LINKER_BT_PROFILES ? profile : 0;
+    if (wls_devs >= DEVS_BT1 && wls_devs <= DEVS_BT5) {
+        bt_connect();
+    }
+}
+
 static void bt_set_profile(uint8_t profile) {
     if (profile == bt_profile) {
         return;
     }
-    bt_profile = profile;
-    if (wls_devs >= DEVS_BT1 && wls_devs <= DEVS_BT5) {
-        bt_connect();
-    }
-    linker_bt_profile_changed_kb(profile);
+    linker_restore_bt_profile(profile);
+    linker_bt_profile_changed_kb(bt_profile);
 }
 
 // Pairing switches the module to the device, so only the host it's on can be paired anew: unpairing the other one
@@ -339,7 +343,7 @@ static host_driver_t p2g4_driver = {
 __attribute__((weak)) void linker_bt_profile_changed_kb(uint8_t profile) {}
 
 void linker_init(uint8_t profile) {
-    bt_profile = profile < LINKER_BT_PROFILES ? profile : 0;
+    linker_restore_bt_profile(profile);
     md_init();
     connection_register_host(CONNECTION_HOST_BLUETOOTH, &bt_driver);
     connection_register_host(CONNECTION_HOST_2P4GHZ, &p2g4_driver);

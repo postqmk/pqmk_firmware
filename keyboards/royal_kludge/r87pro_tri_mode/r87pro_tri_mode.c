@@ -67,6 +67,12 @@ void eeconfig_init_kb_datablock(void) {
     kb_config = (kb_config_t){.bt_profile = 0, .record_slot = 0};
     kb_config_save();
     rgb_record_write_defaults();
+    // A confirmed reset can run without rebooting. Discard any old edit
+    // before housekeeping can save it over the new defaults.
+    bool was_editing = rgb_record_is_editing();
+    rgb_record_init(kb_config.record_slot);
+    if (was_editing) led_update_ports(host_keyboard_led_state());
+    linker_restore_bt_profile(kb_config.bt_profile);
 }
 
 /* Blinking indicators */
