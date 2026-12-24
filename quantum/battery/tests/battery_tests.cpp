@@ -95,3 +95,38 @@ TEST_F(BatteryTest, TestChanged) {
     advance_time(60000);
     battery_task();
 }
+
+TEST_F(BatteryTest, UnknownUntilFirstValidSample) {
+    using testing::Return;
+    EXPECT_CALL(*_batteryDriverMock, battery_driver_sample_percent())
+        .WillOnce(Return(BATTERY_PERCENT_UNKNOWN))
+        .WillOnce(Return(101))
+        .WillOnce(Return(100))
+        .WillOnce(Return(0))
+        .WillOnce(Return(BATTERY_PERCENT_UNKNOWN))
+        .WillOnce(Return(BATTERY_PERCENT_UNKNOWN));
+    EXPECT_CALL(*_batteryDriverMock, battery_percent_changed_kb(_)).Times(0);
+    battery_init();
+    advance_time(60000);
+    battery_task();
+    EXPECT_FALSE(battery_has_sample());
+    EXPECT_EQ(battery_get_percent(), 100);
+
+    EXPECT_CALL(*_batteryDriverMock, battery_percent_changed_kb(100)).Times(1);
+    advance_time(60000);
+    battery_task();
+    EXPECT_TRUE(battery_has_sample());
+    EXPECT_EQ(battery_get_percent(), 100);
+
+    EXPECT_CALL(*_batteryDriverMock, battery_percent_changed_kb(0)).Times(1);
+    for (int i = 0; i < 2; i++) {
+        advance_time(60000);
+        battery_task();
+        EXPECT_TRUE(battery_has_sample());
+        EXPECT_EQ(battery_get_percent(), 0);
+    }
+
+    battery_init();
+    EXPECT_FALSE(battery_has_sample());
+    EXPECT_EQ(battery_get_percent(), 100);
+}

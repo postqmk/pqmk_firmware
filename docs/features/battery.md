@@ -24,13 +24,19 @@ See the [Battery Driver](../drivers/battery) documentation for more information.
 
 ## Functions
 
+### `bool battery_has_sample(void)` {#api-battery-has-sample}
+
+Returns true once the driver has supplied a valid percentage since initialization.
+If the driver subsequently loses contact with the battery gauge, the last valid
+value remains available. This flag does not indicate how recent the sample is.
+
 ### `uint8_t battery_get_percent(void)` {#api-battery-get-percent}
 
-Sample battery level.
+Read the cached battery level.
 
 #### Return Value {#api-battery-get-percent-return}
 
-The battery percentage, in the range 0-100.
+The last valid percentage (0–100), or 100 before the first valid sample. Check `battery_has_sample()` to distinguish a full battery from an unavailable reading.
 
 ## Callbacks
 

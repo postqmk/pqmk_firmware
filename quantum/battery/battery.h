@@ -3,7 +3,10 @@
 
 #pragma once
 
+#include <stdbool.h>
 #include <stdint.h>
+
+#define BATTERY_PERCENT_UNKNOWN UINT8_MAX
 
 /**
  * \file
@@ -25,9 +28,14 @@ void battery_init(void);
 void battery_task(void);
 
 /**
- * \brief Sample battery level.
+ * \brief Whether a valid battery sample has arrived since initialization.
+ */
+bool battery_has_sample(void);
+
+/**
+ * \brief Read the last valid battery level without sampling the driver.
  *
- * \return The battery percentage, in the range 0-100.
+ * \return The battery percentage, in the range 0-100, or 100 before the first valid sample.
  */
 uint8_t battery_get_percent(void);
 

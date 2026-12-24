@@ -38,6 +38,11 @@ The following `#define`s apply only to the `adc` driver:
 
 ### Custom Driver {#custom-driver}
 
+Return a percentage from 0 to 100. If no reading is available, return
+`BATTERY_PERCENT_UNKNOWN` from `battery_driver.h`. The core ignores samples
+outside the valid range, keeps the previous reading and skips the callbacks
+for that sample.
+
 A custom driver is expected to implement the following interface:
 
 ```c

@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include <stdint.h>
+#include "battery/battery.h"
 
 /**
  * \file
@@ -22,7 +22,7 @@ void battery_driver_init(void);
 /**
  * \brief Sample battery level.
  *
- * \return The battery percentage, in the range 0-100.
+ * \return The battery percentage, in the range 0-100, or BATTERY_PERCENT_UNKNOWN if unavailable.
  */
 uint8_t battery_driver_sample_percent(void);
 

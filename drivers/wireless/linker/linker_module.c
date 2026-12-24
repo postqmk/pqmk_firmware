@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "quantum.h"
+#include "battery/battery.h"
 #include "linker_module.h"
 #include "linker_smsg.h"
 #include "uart.h"
@@ -76,7 +77,7 @@ static uint8_t md_rev_payload[MD_SEND_PKT_PAYLOAD_MAX] = {0};
 static uint8_t md_raw_payload[MD_RAW_SIZE]             = {0};
 
 static md_info_t md_info = {
-    .bat       = 100,
+    .bat       = BATTERY_PERCENT_UNKNOWN,
     .indicator = 0,
     .version   = 0,
     .state     = MD_STATE_NONE,
