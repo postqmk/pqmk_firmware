@@ -199,6 +199,8 @@ void        rgb_matrix_disable_noeeprom(void);
 uint8_t     rgb_matrix_is_enabled(void);
 void        rgb_matrix_mode(uint8_t mode);
 void        rgb_matrix_mode_noeeprom(uint8_t mode);
+// Restore the stored ID even if this build renders it with the default effect.
+void        rgb_matrix_restore_mode_noeeprom(uint8_t mode);
 uint8_t     rgb_matrix_get_mode(void);
 void        rgb_matrix_step(void);
 void        rgb_matrix_step_noeeprom(void);

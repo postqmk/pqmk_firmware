@@ -302,6 +302,7 @@ void rgblight_sethsv_slave(uint8_t hue, uint8_t sat, uint8_t val);
 #endif
 
 /*   effect mode change */
+uint8_t rgblight_clamp_mode(uint8_t mode);
 void rgblight_mode(uint8_t mode);
 void rgblight_mode_noeeprom(uint8_t mode);
 void rgblight_increase(void);

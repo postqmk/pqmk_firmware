@@ -691,18 +691,21 @@ uint8_t rgb_matrix_is_enabled(void) {
     return rgb_matrix_config.enable;
 }
 
+void rgb_matrix_restore_mode_noeeprom(uint8_t mode) {
+    rgb_matrix_config.mode = mode;
+    rgb_task_state         = STARTING;
+}
+
 void rgb_matrix_mode_eeprom_helper(uint8_t mode, bool write_to_eeprom) {
     if (!rgb_matrix_config.enable) {
         return;
     }
     if (mode < 1) {
-        rgb_matrix_config.mode = 1;
+        mode = 1;
     } else if (mode >= RGB_MATRIX_EFFECT_MAX) {
-        rgb_matrix_config.mode = RGB_MATRIX_EFFECT_MAX - 1;
-    } else {
-        rgb_matrix_config.mode = mode;
+        mode = RGB_MATRIX_EFFECT_MAX - 1;
     }
-    rgb_task_state = STARTING;
+    rgb_matrix_restore_mode_noeeprom(mode);
     eeconfig_flag_rgb_matrix(write_to_eeprom);
 #ifdef RGB_MATRIX_MODE_NAME_ENABLE
     dprintf("rgb matrix mode [%s]: %u (%s)\n", (write_to_eeprom) ? "EEPROM" : "NOEEPROM", (unsigned)rgb_matrix_config.mode, rgb_matrix_get_mode_name(rgb_matrix_config.mode));

@@ -167,14 +167,14 @@ void sethsv(uint8_t hue, uint8_t sat, uint8_t val, int index) {
     sethsv_raw(hue, sat, val > RGBLIGHT_LIMIT_VAL ? RGBLIGHT_LIMIT_VAL : val, index);
 }
 
-void rgblight_check_config(void) {
-    /* Add some out of bound checks for RGB light config */
+uint8_t rgblight_clamp_mode(uint8_t mode) {
+    if (mode < RGBLIGHT_MODE_STATIC_LIGHT) return RGBLIGHT_MODE_STATIC_LIGHT;
+    if (mode > RGBLIGHT_MODES) return RGBLIGHT_MODES;
+    return mode;
+}
 
-    if (rgblight_config.mode < RGBLIGHT_MODE_STATIC_LIGHT) {
-        rgblight_config.mode = RGBLIGHT_MODE_STATIC_LIGHT;
-    } else if (rgblight_config.mode > RGBLIGHT_MODES) {
-        rgblight_config.mode = RGBLIGHT_MODES;
-    }
+void rgblight_check_config(void) {
+    rgblight_config.mode = rgblight_clamp_mode(rgblight_config.mode);
 
     if (rgblight_config.val > RGBLIGHT_LIMIT_VAL) {
         rgblight_config.val = RGBLIGHT_LIMIT_VAL;
@@ -322,13 +322,7 @@ void rgblight_mode_eeprom_helper(uint8_t mode, bool write_to_eeprom) {
     if (!rgblight_config.enable) {
         return;
     }
-    if (mode < RGBLIGHT_MODE_STATIC_LIGHT) {
-        rgblight_config.mode = RGBLIGHT_MODE_STATIC_LIGHT;
-    } else if (mode > RGBLIGHT_MODES) {
-        rgblight_config.mode = RGBLIGHT_MODES;
-    } else {
-        rgblight_config.mode = mode;
-    }
+    rgblight_config.mode = rgblight_clamp_mode(mode);
     RGBLIGHT_SPLIT_SET_CHANGE_MODE;
     if (write_to_eeprom) {
         eeconfig_update_rgblight(&rgblight_config);
