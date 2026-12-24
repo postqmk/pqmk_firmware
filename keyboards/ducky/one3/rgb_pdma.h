@@ -8,25 +8,18 @@
 static volatile bool transferring;
 static bool          waited;
 
-// Each bit has a low setup phase and a rising sample edge. Expand a byte
-// at a time from flash. Replicated color bytes need only one lookup.
+// Each bit has a low setup phase and a rising sample edge. A nibble
+// table needs 128 bytes of flash for all 16 four-bit patterns.
 typedef struct {
     uint32_t pair[4];
 } clocks_t;
 #define BIT_PAIR(n, s) (0x0100u | ((((n) >> (s)) & 1u) * 0x0808u))
 #define TWO_BITS(n, s) (BIT_PAIR(n, s) | (BIT_PAIR(n, (s) - 1) << 16))
-#define BYTE_CLOCKS(n)                                                     \
-    {                                                                      \
-        {                                                                  \
-            TWO_BITS(n, 7), TWO_BITS(n, 5), TWO_BITS(n, 3), TWO_BITS(n, 1) \
-        }                                                                  \
-    }
-#define GROUP(n) BYTE_CLOCKS(n), BYTE_CLOCKS(n + 1), BYTE_CLOCKS(n + 2), BYTE_CLOCKS(n + 3)
-#define BLOCK(n) GROUP(n), GROUP(n + 4), GROUP(n + 8), GROUP(n + 12)
-static const clocks_t clocks[256] = {BLOCK(0), BLOCK(16), BLOCK(32), BLOCK(48), BLOCK(64), BLOCK(80), BLOCK(96), BLOCK(112), BLOCK(128), BLOCK(144), BLOCK(160), BLOCK(176), BLOCK(192), BLOCK(208), BLOCK(224), BLOCK(240)};
-#undef BLOCK
+#define NIBBLE(n) {TWO_BITS(n, 3), TWO_BITS(n, 1)}
+#define GROUP(n) NIBBLE(n), NIBBLE(n + 1), NIBBLE(n + 2), NIBBLE(n + 3)
+static const uint32_t clocks[16][2] = {GROUP(0), GROUP(4), GROUP(8), GROUP(12)};
 #undef GROUP
-#undef BYTE_CLOCKS
+#undef NIBBLE
 #undef TWO_BITS
 #undef BIT_PAIR
 
@@ -44,12 +37,22 @@ static inline bool last_bit(uint8_t red) {
     return red & (MATRIX_COLS == 15 ? 0x80 : 1);
 }
 
+// Repeat the eight data bits to fill the driver's 16-bit PWM word.
+static inline __attribute__((always_inline)) void encode_channel(clocks_t *out, uint8_t value) {
+    const uint32_t *hi = clocks[value >> 4];
+    const uint32_t *lo = clocks[value & 15];
+    out[0].pair[0] = out[1].pair[0] = hi[0];
+    out[0].pair[1] = out[1].pair[1] = hi[1];
+    out[0].pair[2] = out[1].pair[2] = lo[0];
+    out[0].pair[3] = out[1].pair[3] = lo[1];
+}
+
 static void encode_row(const rgb_t *line) {
     for (unsigned c = 0; c < MATRIX_COLS; ++c) {
         clocks_t *out = waveform.pixel[c].bytes;
-        out[0] = out[1] = clocks[line[c].b];
-        out[2] = out[3] = clocks[line[c].g];
-        out[4] = out[5] = clocks[line[c].r];
+        encode_channel(&out[0], line[c].b);
+        encode_channel(&out[2], line[c].g);
+        encode_channel(&out[4], line[c].r);
         // Final red bit, with latch high for that clock.
         out[5].pair[3] = (out[5].pair[3] & 0xffffu) | (last_bit(line[c].r) ? 0x0d0c0000u : 0x05040000u);
         // Lower CLK before releasing the latch. Hold DATA through both.
