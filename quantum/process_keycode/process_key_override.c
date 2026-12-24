@@ -93,9 +93,19 @@ void key_override_on(void) {
     key_override_printf("Key override ON\n");
 }
 
+void key_override_clear(void) {
+    // A modifier release can leave a deferred trigger after the override
+    // has ended. Forget it even if no active replacement needs releasing.
+    deferred_register               = 0;
+    last_key_down                   = 0;
+    last_key_down_time              = 0;
+    active_override_trigger_is_down = false;
+    clear_active_override(false);
+}
+
 void key_override_off(void) {
     enabled = false;
-    clear_active_override(false);
+    key_override_clear();
     key_override_printf("Key override OFF\n");
 }
 
@@ -173,16 +183,18 @@ const key_override_t *clear_active_override(const bool allow_reregister) {
     // Unregister the replacement. First remove the weak override mods
     clear_weak_override_mods();
 
+    // Detach before the callback, which may itself clear the keyboard.
     const key_override_t *const old = active_override;
+    active_override                 = NULL;
 
-    const uint16_t mod_free_replacement = clear_mods_from(active_override->replacement);
+    const uint16_t mod_free_replacement = clear_mods_from(old->replacement);
 
     bool unregister_replacement = mod_free_replacement != KC_NO &&   // KC_NO is never registered
                                   mod_free_replacement < SAFE_RANGE; // Custom keycodes are never registered
 
     // Try firing the custom handler
-    if (active_override->custom_action != NULL) {
-        unregister_replacement &= active_override->custom_action(false, active_override->context);
+    if (old->custom_action != NULL) {
+        unregister_replacement &= old->custom_action(false, old->context);
     }
 
     // Then unregister the mod-free replacement key if desired
@@ -196,13 +208,13 @@ const key_override_t *clear_active_override(const bool allow_reregister) {
         }
     }
 
-    const uint16_t trigger = active_override->trigger;
+    const uint16_t trigger = old->trigger;
 
-    const bool reregister_trigger = allow_reregister &&                                                  // Check if allowed from caller
-                                    (active_override->options & ko_option_no_reregister_trigger) == 0 && // Check if override allows
-                                    active_override_trigger_is_down &&                                   // Check if trigger is even down
-                                    trigger != KC_NO &&                                                  // KC_NO is never registered
-                                    trigger < SAFE_RANGE;                                                // A custom keycode should not be registered
+    const bool reregister_trigger = allow_reregister &&                                      // Check if allowed from caller
+                                    (old->options & ko_option_no_reregister_trigger) == 0 && // Check if override allows
+                                    active_override_trigger_is_down &&                       // Check if trigger is even down
+                                    trigger != KC_NO &&                                      // KC_NO is never registered
+                                    trigger < SAFE_RANGE;                                    // A custom keycode should not be registered
 
     // Optionally re-register the trigger if it is still down
     if (reregister_trigger) {
@@ -214,7 +226,6 @@ const key_override_t *clear_active_override(const bool allow_reregister) {
 
     send_keyboard_report();
 
-    active_override                 = NULL;
     active_override_trigger_is_down = false;
 
     return old;
@@ -354,6 +365,9 @@ static bool try_activating_override(const uint16_t keycode, const uint8_t layer,
         // Try firing the custom handler
         if (override->custom_action != NULL) {
             register_replacement &= override->custom_action(true, override->context);
+            if (active_override != override) {
+                return !trigger_down;
+            }
         }
 
         if (register_replacement) {

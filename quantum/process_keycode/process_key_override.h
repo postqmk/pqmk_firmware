@@ -90,6 +90,9 @@ typedef struct key_override_t {
 /** Turns key overrides on */
 void key_override_on(void);
 
+/** Cancel active and deferred overrides without changing the enable setting. */
+void key_override_clear(void);
+
 /** Turns key overrides off */
 void key_override_off(void);
 

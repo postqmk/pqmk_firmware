@@ -1111,7 +1111,14 @@ __attribute__((weak)) void unregister_weak_mods(uint8_t mods) {
  */
 void clear_keyboard(void) {
     clear_mods();
-    clear_keyboard_but_mods();
+    clear_keys();
+#ifdef KEY_OVERRIDE_ENABLE
+    // Deactivation may send a report. Drop held keys and modifiers first
+    // so the old host sees a release and nothing replays on the new one.
+    clear_weak_mods();
+    key_override_clear();
+#endif
+    clear_keyboard_but_mods_and_keys();
 }
 
 /** \brief Utilities for actions. (FIXME: Needs better description)
