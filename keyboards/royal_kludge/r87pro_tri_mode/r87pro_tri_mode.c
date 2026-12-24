@@ -538,16 +538,29 @@ static uint32_t reset_settings(uint32_t trigger_time, void *cb_arg) {
     return 0;
 }
 
-// While editing a lighting slot, key presses colour the keys instead of typing.
-static bool layer_key_used = false;
+// Paint physical positions before combos replace them with a synthetic
+// event. Only consume releases for presses the editor took, even if editing
+// starts or stops while a key is held.
+static bool         layer_key_used;
+static matrix_row_t painted[MATRIX_ROWS];
 
-static bool process_record_editing(uint16_t keycode, keyrecord_t *record) {
-    uint8_t row = record->event.key.row;
-    uint8_t col = record->event.key.col;
+bool pre_process_record_kb(uint16_t keycode, keyrecord_t *record) {
+    if (!pre_process_record_user(keycode, record)) return false;
+
+    keyevent_t event = record->event;
+    uint8_t    row   = event.key.row;
+    uint8_t    col   = event.key.col;
+    if (!IS_KEYEVENT(event) || row >= MATRIX_ROWS || col >= MATRIX_COLS) return !rgb_record_is_editing();
+
+    matrix_row_t bit         = (matrix_row_t)1 << col;
+    bool         was_painted = painted[row] & bit;
+    painted[row] &= ~bit;
+    if (!event.pressed && was_painted) return false;
+    if (!rgb_record_is_editing()) return true;
 
     if (IS_QK_MOMENTARY(keycode)) {
         // Fn on its own colours the Fn key.
-        if (record->event.pressed) {
+        if (event.pressed) {
             layer_key_used = false;
         } else if (!layer_key_used) {
             rgb_record_cycle_key(row, col);
@@ -555,28 +568,23 @@ static bool process_record_editing(uint16_t keycode, keyrecord_t *record) {
         return true;
     }
 
+    if (!event.pressed) return true;
+    layer_key_used = true;
     switch (keycode) {
         case REC_SL1:
         case REC_SL2:
         case REC_SL3:
         case REC_TOG:
         case RM_NEXT:
-            layer_key_used = true;
             return true;
     }
 
-    if (record->event.pressed) {
-        layer_key_used = true;
-        rgb_record_cycle_key(row, col);
-    }
+    painted[row] |= bit;
+    rgb_record_cycle_key(row, col);
     return false;
 }
 
 bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
-    if (rgb_record_is_editing() && !process_record_editing(keycode, record)) {
-        return false;
-    }
-
     if (!process_record_user(keycode, record)) {
         return false;
     }
@@ -827,9 +835,8 @@ void keyboard_post_init_kb(void) {
 }
 
 void housekeeping_task_kb(void) {
-    // Editing only works while the slot shows: whatever changes the effect (VIA, a SuperLumi script starting) ends
-    // it, or key presses would go on colouring a slot nobody sees instead of typing
-    if (rgb_record_is_editing() && rgb_matrix_get_mode() != RGB_MATRIX_CUSTOM_PER_KEY_SLOT) {
+    // Once the slot disappears, key presses must go back to typing.
+    if (rgb_record_is_editing() && !rgb_record_slot_visible()) {
         rgb_record_stop_edit();
         led_update_ports(host_keyboard_led_state());
     }

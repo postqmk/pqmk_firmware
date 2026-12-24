@@ -13,6 +13,7 @@
 void rgb_record_init(uint8_t slot);
 void rgb_record_write_defaults(void);
 void rgb_record_show(uint8_t slot);
+bool rgb_record_slot_visible(void);
 void rgb_record_toggle_edit(void);
 void rgb_record_stop_edit(void);
 bool rgb_record_is_editing(void);

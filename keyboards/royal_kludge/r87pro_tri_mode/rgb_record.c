@@ -96,11 +96,16 @@ void rgb_record_show(uint8_t slot) {
     }
 }
 
+bool rgb_record_slot_visible(void) {
+    // Switching the matrix off retains its selected effect.
+    return rgb_matrix_is_enabled() && rgb_matrix_get_val() && rgb_matrix_get_mode() == RGB_MATRIX_CUSTOM_PER_KEY_SLOT;
+}
+
 // Editing starts from a blank slot and only works while the slot is shown.
 void rgb_record_toggle_edit(void) {
     if (editing) {
         rgb_record_stop_edit();
-    } else if (rgb_matrix_get_mode() == RGB_MATRIX_CUSTOM_PER_KEY_SLOT) {
+    } else if (rgb_record_slot_visible()) {
         memset(slot_colors, 0, sizeof(slot_colors));
         editing = true;
     }
@@ -118,7 +123,6 @@ bool rgb_record_is_editing(void) {
 }
 
 void rgb_record_cycle_key(uint8_t row, uint8_t col) {
-    // Encoder and combo events use positions outside the matrix.
     if (row >= MATRIX_ROWS || col >= MATRIX_COLS) {
         return;
     }
