@@ -1,0 +1,5 @@
+{
+  "extensions":[{"id":128,"name":"org.pqmk.r87pro.indicators","version":[1,0],"capabilities":0,
+    "settings":[{"id":1,"name":"show_battery","label":"Display battery on number row","type":"bool","access":"volatile","consent":"open"}]}],
+  "description":{"confirm_legends":["CAL","Fn"],"encoder_positions":[{"x":18.75,"y":0,"press":[3,14]}]}
+}

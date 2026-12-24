@@ -856,3 +856,27 @@ void housekeeping_task_kb(void) {
 
     housekeeping_task_user();
 }
+
+#ifdef PQP_ENABLE
+bool pqp_switch_128_1(bool set, bool value) {
+    if (set) show_battery_level = value;
+    return show_battery_level;
+}
+#endif
+
+#ifdef PQP_POWER_ENABLE
+#    include "pqp/power.h"
+
+uint8_t pqp_charge_state(void) {
+    return !cable_connected ? PQP_CHARGE_DISCONNECTED : battery_full ? PQP_CHARGE_FULL : PQP_CHARGE_CHARGING;
+}
+
+bool pqp_host_allowed_kb(connection_host_t host, bool pair) {
+    return mode_switch_allows(host);
+}
+
+void pqp_host_selected_kb(connection_host_t host, bool pair) {
+    disconnected_since = 0;
+    if (pair) connection_unpair(host);
+}
+#endif

@@ -42,3 +42,7 @@ Enter the bootloader in 3 ways:
 | Fn + arrows             | Lighting brightness and speed                         |
 
 The connection mode switch on the back selects USB, Bluetooth or 2.4 GHz. The Bluetooth device keys are the standard `BT_PRF1`–`BT_PRF3` keycodes, which only work with the switch on Bluetooth; `BT_NEXT`, `BT_PREV` and `BT_UNPR` work too. To set up a custom lighting slot, select it, press Fn + PrtSc, tap keys to cycle their colour, and press Fn + PrtSc again to save.
+
+The battery overlay shows ten dim amber keys until the first valid reading.
+The bar then shows the last known charge in green at 30% or above and red
+below 30%. The overlay pauses while you edit a custom lighting slot.
