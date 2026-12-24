@@ -41,6 +41,7 @@
 // Battery LED colours as the stock firmware shows them.
 #define COLOR_CHARGING ((rgb_t){0x00, 0x00, 0xFF})
 #define COLOR_BATTERY_FULL ((rgb_t){0x00, 0xFF, 0x00})
+#define COLOR_BATTERY_UNKNOWN ((rgb_t){0x30, 0x18, 0x00})
 #define COLOR_BATTERY_LOW ((rgb_t){0xFF, 0x00, 0x00})
 
 static kb_config_t kb_config;
@@ -437,22 +438,25 @@ static void battery_indicator_render(void) {
     }
 }
 
-// While the battery key is held, show the level on the number row.
+// Fn+Enter and PQP share the overlay. Keep the slot visible during edits.
 static void battery_level_render(void) {
-    if (!show_battery_level) {
+    if (!show_battery_level || rgb_record_is_editing()) {
         return;
     }
 
-    uint8_t percent = battery_get_percent();
-    rgb_t   color   = percent >= 30 ? (rgb_t){0x00, 0x96, 0x00} : (rgb_t){0x96, 0x00, 0x00};
+    uint8_t bars  = 10;
+    rgb_t   color = COLOR_BATTERY_UNKNOWN;
+    if (battery_has_sample()) {
+        uint8_t percent = battery_get_percent();
+        bars            = MAX(1, percent / 10);
+        color           = percent >= 30 ? (rgb_t){0x00, 0x96, 0x00} : (rgb_t){0x96, 0x00, 0x00};
+    }
 
     for (uint8_t i = 0; i < LED_PER_KEY_COUNT; i++) {
         rgb_matrix_set_color(i, 0, 0, 0);
     }
-    for (uint8_t i = 0; i < 10; i++) {
-        if (i < percent / 10 || i == 0) {
-            rgb_matrix_set_color(LED_BATTERY_LEVEL + i, color.r, color.g, color.b);
-        }
+    for (uint8_t i = 0; i < bars; i++) {
+        rgb_matrix_set_color(LED_BATTERY_LEVEL + i, color.r, color.g, color.b);
     }
 }
 
