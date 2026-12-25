@@ -1,0 +1,32 @@
+// Copyright 2024 yangzheng20003 (@yangzheng20003)
+// Copyright 2026 Ingmar Steen (@iksteen)
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+// Physical key order, shared by the R87 Pro matrix and the RK87 LED array.
+// RK_EXTRA inserts the unlit calculator and mute keys on the R87 Pro.
+// clang-format off
+[0] = RK_TKL_SLOT(
+    GRN, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF RK_EXTRA, OFF, OFF, OFF,
+    OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF,
+    OFF, OFF, GRN, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF,
+    OFF, GRN, GRN, GRN, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF RK_EXTRA,
+    OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, GRN,
+    OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, GRN, GRN, GRN
+),
+[1] = RK_TKL_SLOT(
+    OFF, RED, RED, RED, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF RK_EXTRA, OFF, OFF, OFF,
+    OFF, RED, RED, RED, RED, RED, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF,
+    RED, RED, RED, RED, RED, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF,
+    OFF, RED, RED, RED, OFF, RED, OFF, OFF, OFF, OFF, OFF, OFF, OFF RK_EXTRA,
+    RED, OFF, OFF, OFF, OFF, RED, OFF, OFF, OFF, OFF, OFF, OFF, OFF,
+    RED, OFF, RED, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF
+),
+[2] = RK_TKL_SLOT(
+    BLU, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF RK_EXTRA, OFF, OFF, OFF,
+    OFF, BLU, BLU, BLU, BLU, BLU, BLU, BLU, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF,
+    OFF, BLU, BLU, BLU, BLU, BLU, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF,
+    OFF, BLU, BLU, BLU, BLU, BLU, OFF, OFF, OFF, OFF, OFF, OFF, OFF RK_EXTRA,
+    OFF, OFF, OFF, BLU, BLU, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF,
+    OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF, OFF
+),
+// clang-format on

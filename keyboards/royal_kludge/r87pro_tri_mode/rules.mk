@@ -1,12 +1,12 @@
 RGBLIGHT_DRIVER = custom
-RGB_MATRIX_CUSTOM_KB = yes
+RGB_MATRIX_SLOT_ENABLE = yes
 WIRELESS_DRIVER = linker
 CONNECTION_INDICATOR_ENABLE = yes
 LOW_POWER_ENABLE = yes
 
 SRC += \
     side_light.c \
-    rgb_record.c
+    slot_presets.c
 
 SUPERLUMI_ENABLE = yes
 SUPERLUMI_STORAGE = spi_flash

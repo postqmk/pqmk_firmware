@@ -44,7 +44,7 @@
 #define COLOR_BATTERY_UNKNOWN ((rgb_t){0x30, 0x18, 0x00})
 #define COLOR_BATTERY_LOW ((rgb_t){0xFF, 0x00, 0x00})
 
-static kb_config_t kb_config;
+static uint8_t bt_profile;
 static bool        wireless_started   = false;
 static bool        suspended          = false;
 static bool        show_battery_level = false;
@@ -59,21 +59,15 @@ static bool is_mac(void) {
 
 /* Settings */
 
-static void kb_config_save(void) {
-    eeconfig_update_kb_datablock(&kb_config, KB_CONFIG_OFFSET, sizeof(kb_config));
-}
-
 void eeconfig_init_kb_datablock(void) {
     nvm_eeconfig_init_kb_datablock();
-    kb_config = (kb_config_t){.bt_profile = 0, .record_slot = 0};
-    kb_config_save();
+    bt_profile = 0;
     rgb_record_write_defaults();
-    // A confirmed reset can run without rebooting. Discard any old edit
-    // before housekeeping can save it over the new defaults.
-    bool was_editing = rgb_record_is_editing();
-    rgb_record_init(kb_config.record_slot);
-    if (was_editing) led_update_ports(host_keyboard_led_state());
-    linker_restore_bt_profile(kb_config.bt_profile);
+    linker_restore_bt_profile(bt_profile);
+}
+
+void rgb_record_edit_finished_kb(void) {
+    led_update_ports(host_keyboard_led_state());
 }
 
 /* Blinking indicators */
@@ -232,8 +226,8 @@ static uint32_t wireless_boot(uint32_t trigger_time, void *cb_arg) {
 /* Wireless */
 
 void linker_bt_profile_changed_kb(uint8_t profile) {
-    kb_config.bt_profile = profile;
-    kb_config_save();
+    bt_profile = profile;
+    eeconfig_update_kb_datablock(&bt_profile, KB_CONFIG_OFFSET, sizeof(bt_profile));
 }
 
 static connection_host_t pair_host  = CONNECTION_HOST_NONE;
@@ -526,52 +520,6 @@ static uint32_t reset_settings(uint32_t trigger_time, void *cb_arg) {
     return 0;
 }
 
-// Paint physical positions before combos replace them with a synthetic
-// event. Only consume releases for presses the editor took, even if editing
-// starts or stops while a key is held.
-static bool         layer_key_used;
-static matrix_row_t painted[MATRIX_ROWS];
-
-bool pre_process_record_kb(uint16_t keycode, keyrecord_t *record) {
-    if (!pre_process_record_user(keycode, record)) return false;
-
-    keyevent_t event = record->event;
-    uint8_t    row   = event.key.row;
-    uint8_t    col   = event.key.col;
-    if (!IS_KEYEVENT(event) || row >= MATRIX_ROWS || col >= MATRIX_COLS) return !rgb_record_is_editing();
-
-    matrix_row_t bit         = (matrix_row_t)1 << col;
-    bool         was_painted = painted[row] & bit;
-    painted[row] &= ~bit;
-    if (!event.pressed && was_painted) return false;
-    if (!rgb_record_is_editing()) return true;
-
-    if (IS_QK_MOMENTARY(keycode)) {
-        // Fn on its own colours the Fn key.
-        if (event.pressed) {
-            layer_key_used = false;
-        } else if (!layer_key_used) {
-            rgb_record_cycle_key(row, col);
-        }
-        return true;
-    }
-
-    if (!event.pressed) return true;
-    layer_key_used = true;
-    switch (keycode) {
-        case REC_SL1:
-        case REC_SL2:
-        case REC_SL3:
-        case REC_TOG:
-        case RM_NEXT:
-            return true;
-    }
-
-    painted[row] |= bit;
-    rgb_record_cycle_key(row, col);
-    return false;
-}
-
 bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
     if (!process_record_user(keycode, record)) {
         return false;
@@ -594,31 +542,6 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
                 side_light_next_preset();
             }
             return false;
-        case REC_SL1:
-        case REC_SL2:
-        case REC_SL3:
-            if (record->event.pressed) {
-                kb_config.record_slot = keycode - REC_SL1;
-                kb_config_save();
-                rgb_record_show(kb_config.record_slot);
-                led_update_ports(host_keyboard_led_state());
-            }
-            return false;
-        case REC_TOG:
-            if (record->event.pressed) {
-                rgb_record_toggle_edit();
-                layer_key_used = true; // the Fn key used for this doesn't get coloured
-                if (!rgb_record_is_editing()) {
-                    led_update_ports(host_keyboard_led_state());
-                }
-            }
-            return false;
-        case RM_NEXT:
-            if (record->event.pressed && rgb_record_is_editing()) {
-                rgb_record_stop_edit();
-                led_update_ports(host_keyboard_led_state());
-            }
-            return true;
         case EE_CLR:
             // Hold to reset all settings.
             cancel_deferred_exec(reset_token);
@@ -799,8 +722,7 @@ void keyboard_pre_init_kb(void) {
 }
 
 void keyboard_post_init_kb(void) {
-    eeconfig_read_kb_datablock(&kb_config, KB_CONFIG_OFFSET, sizeof(kb_config));
-    rgb_record_init(kb_config.record_slot);
+    eeconfig_read_kb_datablock(&bt_profile, KB_CONFIG_OFFSET, sizeof(bt_profile));
 
     // A brightness saved before the maximum was lowered only gets clamped when it changes; clamp it now. Directly:
     // rgb_matrix_sethsv() does nothing while the lighting is off.
@@ -809,7 +731,7 @@ void keyboard_post_init_kb(void) {
         eeconfig_force_flush_rgb_matrix();
     }
 
-    linker_init(kb_config.bt_profile);
+    linker_init(bt_profile);
     // Pick the host before the first host_task(); the module is told once it has booted.
     connection_set_host_noeeprom(mode_switch_host(mode_switch_read()));
     defer_exec(100, wireless_boot, NULL);
@@ -823,11 +745,6 @@ void keyboard_post_init_kb(void) {
 }
 
 void housekeeping_task_kb(void) {
-    // Once the slot disappears, key presses must go back to typing.
-    if (rgb_record_is_editing() && !rgb_record_slot_visible()) {
-        rgb_record_stop_edit();
-        led_update_ports(host_keyboard_led_state());
-    }
     linker_task();
     if (wireless_started) {
         mode_switch_task();

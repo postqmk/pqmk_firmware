@@ -68,6 +68,11 @@
 
 /* Settings plus three custom per-key lighting slots (6 x 17 keys, 2 bytes each) */
 #define EECONFIG_KB_DATA_SIZE (4 + 3 * 6 * 17 * 2)
+#define RGB_MATRIX_SLOT_INDEX_OFFSET 1
+#define RGB_MATRIX_SLOT_DATA_OFFSET 4
+#define RGB_MATRIX_SLOT_HS
+// Preserve the old REC_SL1..REC_TOG bindings in saved keymaps.
+#define RGB_MATRIX_SLOT_LEGACY_FIRST QK_KB_3
 
 // SuperLumi uploads wait for Fn (row 5, col 9) and CAL (row 0, col 13) to be pressed together; both blink meanwhile
 #define SUPERLUMI_CONFIRM_KEY 0, 13

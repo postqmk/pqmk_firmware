@@ -54,22 +54,6 @@
         {
             "key": "SL_NEXT",
             "label": "Next side light preset"
-        },
-        {
-            "key": "REC_SL1",
-            "label": "Custom lighting slot 1"
-        },
-        {
-            "key": "REC_SL2",
-            "label": "Custom lighting slot 2"
-        },
-        {
-            "key": "REC_SL3",
-            "label": "Custom lighting slot 3"
-        },
-        {
-            "key": "REC_TOG",
-            "label": "Edit custom lighting"
         }
     ],
     "matrix_pins": {

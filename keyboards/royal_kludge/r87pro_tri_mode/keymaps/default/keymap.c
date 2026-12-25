@@ -23,9 +23,9 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
         KC_LCTL,  KC_LGUI,  KC_LALT,                      KC_SPC,                       KC_RALT,  MO(WIN_FN), KC_APP, KC_RCTL,                      KC_LEFT,  KC_DOWN,  KC_RGHT
     ),
     [WIN_FN] = LAYOUT(
-        _______,  KC_MYCM,  KC_WHOM,  KC_MAIL,  KC_CALC,  KC_MSEL,  KC_MSTP,  KC_MPRV,  KC_MPLY,  KC_MNXT,  KC_MUTE,  KC_VOLD,  KC_VOLU,  _______,  REC_TOG,  RM_NEXT,  _______,
-        _______,  REC_SL1,  REC_SL2,  REC_SL3,  _______,  _______,  _______,  _______,  _______,  _______,  _______,  _______,  _______,  RM_TOGG,  SL_NEXT, RM_HUEU,  _______,
-        _______,  BT_PRF1,  BT_PRF2,  BT_PRF3,  _______,  _______,  _______,  _______,  _______,  _______,  P2P4G,    _______,  _______,  _______,  _______,  _______,  _______,
+        _______,  KC_MYCM,  KC_WHOM,  KC_MAIL,  KC_CALC,  KC_MSEL,  KC_MSTP,  KC_MPRV,  KC_MPLY,  KC_MNXT,  KC_MUTE,  KC_VOLD,  KC_VOLU,  _______,  RM_EDIT,  RM_NEXT,  _______,
+        _______,  RM_SLT1,  RM_SLT2,  RM_SLT3,  _______,  _______,  _______,  _______,  _______,  _______,  _______,  _______,  _______,  RM_TOGG,  SL_NEXT, RM_HUEU,  _______,
+        _______,  BT_PRF1,  BT_PRF2,  BT_PRF3,  RM_CLR,   _______,  _______,  _______,  _______,  _______,  P2P4G,    _______,  _______,  _______,  _______,  _______,  _______,
         _______,  PDF(WIN_BASE), PDF(MAC_BASE), _______, _______, _______, _______, _______, _______, _______, _______, _______,  BAT_LVL,  _______,
         _______,  _______,  _______,  _______,  _______,  NK_TOGG,  _______,  _______,  _______,  _______,  _______,  MO(SYSTEM),                             RM_VALU,
         _______,  GU_TOGG,  _______,                      EE_CLR,                       _______,  _______,  _______,  _______,                      RM_SPDD,  RM_VALD,  RM_SPDU
@@ -39,9 +39,9 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
         KC_LCTL,  KC_LALT,  KC_LGUI,                      KC_SPC,                       KC_RGUI,  MO(MAC_FN), KC_APP, KC_RCTL,                      KC_LEFT,  KC_DOWN,  KC_RGHT
     ),
     [MAC_FN] = LAYOUT(
-        _______,  KC_BRID,  KC_BRIU,  _______,  _______,  RM_VALD,  RM_VALU,  KC_MPRV,  KC_MPLY,  KC_MNXT,  KC_MUTE,  KC_VOLD,  KC_VOLU,  _______,  REC_TOG,  RM_NEXT,  _______,
-        _______,  REC_SL1,  REC_SL2,  REC_SL3,  _______,  _______,  _______,  _______,  _______,  _______,  _______,  _______,  _______,  RM_TOGG,  SL_NEXT, RM_HUEU,  _______,
-        _______,  BT_PRF1,  BT_PRF2,  BT_PRF3,  _______,  _______,  _______,  _______,  _______,  _______,  P2P4G,    _______,  _______,  _______,  _______,  _______,  _______,
+        _______,  KC_BRID,  KC_BRIU,  _______,  _______,  RM_VALD,  RM_VALU,  KC_MPRV,  KC_MPLY,  KC_MNXT,  KC_MUTE,  KC_VOLD,  KC_VOLU,  _______,  RM_EDIT,  RM_NEXT,  _______,
+        _______,  RM_SLT1,  RM_SLT2,  RM_SLT3,  _______,  _______,  _______,  _______,  _______,  _______,  _______,  _______,  _______,  RM_TOGG,  SL_NEXT, RM_HUEU,  _______,
+        _______,  BT_PRF1,  BT_PRF2,  BT_PRF3,  RM_CLR,   _______,  _______,  _______,  _______,  _______,  P2P4G,    _______,  _______,  _______,  _______,  _______,  _______,
         _______,  PDF(WIN_BASE), PDF(MAC_BASE), _______, _______, _______, _______, _______, _______, _______, _______, _______,  BAT_LVL,  _______,
         _______,  _______,  _______,  _______,  _______,  NK_TOGG,  _______,  _______,  _______,  _______,  _______,  MO(SYSTEM),                             RM_VALU,
         _______,  _______,  _______,                      EE_CLR,                       _______,  _______,  _______,  _______,                      RM_SPDD,  RM_VALD,  RM_SPDU

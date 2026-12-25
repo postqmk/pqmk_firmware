@@ -618,7 +618,7 @@ def reset_linker():
 
     io.call("eeconfig_init")
     io.call("pqp_init")
-    io.call("rgb_record_init", 0)
+    io.call("rgb_record_init")
     return io
 
 
@@ -656,6 +656,62 @@ def check_battery_overlay():
     io.call("rgb_record_toggle_edit")
     assert number_row() == [green] * 6 + [off] * 4
     print("PASS battery overlay distinguishes unknown charge and yields to slot editing")
+
+
+def check_slot_keycodes():
+    io = reset_linker()
+    client = Client(io)
+    mapping = bytearray(client.read(2, 0))
+    bindings = [17 * 6 + 17 + n for n in (1, 2, 3)] + [17 * 6 + 14]
+    assert [int.from_bytes(mapping[i * 2:i * 2 + 2], "little") for i in bindings] == list(range(0x784F, 0x7853))
+    key, reports = action_trace(io)
+
+    def chord(pos):
+        key(0x0509, True)
+        key(pos, True)
+        key(pos, False)
+        key(0x0509, False)
+
+    colors = io.symbols["slot_colors"]
+    # New keycodes, then a saved map using the original REC_SL1..REC_TOG.
+    for slot in (2, 3):
+        chord(0x0100 + slot)
+        before = io.machine.mem_read(colors, 204)
+        assert any(before)
+        chord(0x0204)  # Fn+R is inert outside the editor.
+        chord(0x000E)
+        assert io.machine.mem_read(colors, 204) == before
+        assert io.call("rgb_record_is_editing")
+        key(0x0301, True)
+        key(0x0301, False)
+        before[104:106] = (0x55FF if slot == 2 else 0x2BFF).to_bytes(2, "little")
+        chord(0x000E)
+        io.call("rgb_record_init")
+        assert io.machine.mem_read(colors, 204) == before
+        chord(0x000E)
+        chord(0x0204)
+        assert io.call("rgb_record_is_editing") and not any(io.machine.mem_read(colors, 204))
+        for _ in range(slot - 1):
+            key(0x0301, True)
+            key(0x0301, False)
+        chord(0x000E)
+        assert not io.call("rgb_record_is_editing")
+        saved = io.machine.mem_read(colors, 204)
+        assert int.from_bytes(saved[104:106], "little") == (0x00FF if slot == 2 else 0x55FF)
+        io.call("linker_bt_profile_changed_kb", 2)
+        io.call("rgb_record_init")
+        assert io.machine.mem_read(colors, 204) == saved
+        chord(0x0101)
+        assert io.machine.mem_read(colors, 204) != saved
+        chord(0x0100 + slot)
+        assert io.machine.mem_read(colors, 204) == saved
+        if slot == 2:
+            for i, index in enumerate(bindings):
+                mapping[index * 2:index * 2 + 2] = (0x7E03 + i).to_bytes(2, "little")
+            client.upload(2, 0, mapping, io.chord)
+            io.idle(2.1)
+    assert not any(any(report[1:]) for report in reports)
+    print("PASS generic and legacy slot bindings, independent Bluetooth and colour persistence")
 
 
 def check_edit_actions():
@@ -697,9 +753,9 @@ def check_edit_actions():
     key(s, True)
     key(a, False)
     colors = io.symbols["slot_colors"]
-    assert io.machine.mem_read(colors, 2) == bytes(2)
+    assert io.machine.mem_read(colors, 2) == bytes([0xFF, 0x55])  # Esc stays green.
     for col in (1, 2):
-        assert any(io.machine.mem_read(colors + 2 * (3 * 17 + col), 2))
+        assert io.machine.mem_read(colors + 2 * (3 * 17 + col), 2) == bytes([0xFF, 0xAA])
     toggle()
     key(s, False)
     assert not io.call("rgb_record_is_editing") and io.call("is_combo_enabled")
@@ -722,17 +778,17 @@ def check_hidden_edit():
 
         client = Client(io)
         assert client.setting("set", 3, field, value) == value
-        io.call("housekeeping_task_kb")
+        io.call("rgb_record_task")
         assert not io.call("rgb_record_is_editing"), field
         io.call("rgb_record_toggle_edit")
         assert not io.call("rgb_record_is_editing"), field
 
         # A must reach ordinary key processing without changing the slot.
         io.machine.mem_write(0x20008100, bytes([1, 3, 0, 0, 1, 1]) + bytes(16))
-        assert io.call("pre_process_record_kb", 4, 0x20008100)
+        assert io.call("rgb_record_pre_process", 4, 0x20008100)
         assert io.call("process_record_kb", 4, 0x20008100)
         assert io.machine.mem_read(colors, len(edited)) == edited
-        io.call("rgb_record_init", 0)
+        io.call("rgb_record_init")
         assert io.machine.mem_read(colors, len(edited)) == edited
     print("PASS hiding the per-key slot ends editing and restores typing")
 
@@ -749,13 +805,16 @@ def check_reset():
     io.call("connection_set_profile", 3, 2)
     io.call("rgb_record_show", 0)
     io.call("rgb_record_toggle_edit")
+    io.call("rgb_record_cycle_key", 3, 1)
+    edited = io.machine.mem_read(colors, len(defaults))
+    assert edited != defaults
     # A map-only reset must leave the live configuration alone.
     client.confirm("reset_map", io.chord)
     io.idle(2.1)
     assert io.call("layer_switch_get_layer", 0) == 4
     assert io.call("keycode_config", 0xE3) == 0  # KC_LGUI
     assert client.call("power")[1] == 2
-    assert io.call("rgb_record_is_editing") and not any(io.machine.mem_read(colors, len(defaults)))
+    assert io.call("rgb_record_is_editing") and io.machine.mem_read(colors, len(defaults)) == edited
 
     # End the edit with the Caps LED lit while the host has Caps off.
     # GPIOA BSRR records the last set/reset command for PA9.
@@ -773,7 +832,7 @@ def check_reset():
     assert not io.call("rgb_record_is_editing")
     assert io.machine.mem_read(colors, len(defaults)) == defaults
     io.call("rgb_record_stop_edit")  # housekeeping must not save the old edit
-    io.call("rgb_record_init", 0)
+    io.call("rgb_record_init")
     assert io.machine.mem_read(colors, len(defaults)) == defaults
     print("PASS confirmed reset restores live layers, GUI, Bluetooth profile and recorded colours")
 
@@ -987,6 +1046,7 @@ if __name__ == "__main__":
     check_sleep_timeout()
     check_transaction_sleep()
     check_followup_sleep()
+    check_slot_keycodes()
     check_edit_actions()
     check_hidden_edit()
     check_missing_effect()

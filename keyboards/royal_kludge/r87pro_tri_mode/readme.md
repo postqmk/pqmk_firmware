@@ -51,7 +51,16 @@ Enter the bootloader in 3 ways:
 | Fn + 1 / 2 / 3          | Custom per-key lighting slot 1 / 2 / 3                |
 | Fn + arrows             | Lighting brightness and speed                         |
 
-The connection mode switch on the back selects USB, Bluetooth or 2.4 GHz. The Bluetooth device keys are the standard `BT_PRF1`–`BT_PRF3` keycodes, which only work with the switch on Bluetooth; `BT_NEXT`, `BT_PREV` and `BT_UNPR` work too. To set up a custom lighting slot, select it, press Fn + PrtSc, tap keys to cycle their colour, and press Fn + PrtSc again to save.
+The connection mode switch on the back selects USB, Bluetooth or 2.4 GHz. The Bluetooth device keys are the standard `BT_PRF1`–`BT_PRF3` keycodes, which only work with the switch on Bluetooth; `BT_NEXT`, `BT_PREV` and `BT_UNPR` work too.
+
+The [RGB Matrix slot editor](../../../docs/features/rgb_matrix.md#per-key-slots)
+uses `RM_SLT1` through `RM_SLT3`, `RM_EDIT` and `RM_CLR`. With lighting on,
+select a slot and press Fn + PrtSc to edit its existing pattern. Tap keys
+to cycle their colours. Fn + R clears the pattern only while editing.
+Press Fn + PrtSc again to save. Caps and Win lock blink while editing.
+If you have a saved keymap, bind `RM_CLR` on its Fn layer to add the shortcut.
+The original factory patterns, storage layout and saved
+`REC_SL1` through `REC_TOG` bindings remain supported.
 
 The battery overlay shows ten dim amber keys until the first valid reading.
 The bar then shows the last known charge in green at 30% or above and red
