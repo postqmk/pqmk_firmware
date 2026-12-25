@@ -1,6 +1,8 @@
 #ifndef __INC_LIB8TION_SCALE_H
 #define __INC_LIB8TION_SCALE_H
 
+#include <limits.h>
+
 ///@ingroup lib8tion
 
 ///@defgroup Scaling Scaling functions
@@ -246,13 +248,19 @@ LIB8STATIC_ALWAYS_INLINE void cleanup_R1(void)
 LIB8STATIC_ALWAYS_INLINE uint16_t scale16by8( uint16_t i, fract8 scale )
 {
 #if SCALE16BY8_C == 1
-    uint16_t result;
+#if UINT_MAX == 0xffffU
+    // The product needs 24 bits. Split the input into bytes to keep
+    // both multiplies 8 by 8 on targets with 16-bit int.
 #if FASTLED_SCALE8_FIXED == 1
-    result = (i * (1+((uint16_t)scale))) >> 8;
-#else
-    result = (i * scale) / 256;
+    if (scale == 255) return i;
+    ++scale;
 #endif
-    return result;
+    return (i >> 8) * scale + (((uint16_t)(uint8_t)i * scale) >> 8);
+#elif FASTLED_SCALE8_FIXED == 1
+    return ((uint32_t)i * (1U + scale)) >> 8;
+#else
+    return ((uint32_t)i * scale) >> 8;
+#endif
 #elif SCALE16BY8_AVRASM == 1
 #if FASTLED_SCALE8_FIXED == 1
     uint16_t result = 0;
