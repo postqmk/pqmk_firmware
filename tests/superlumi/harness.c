@@ -82,7 +82,8 @@ uint32_t          g_rgb_timer;
 led_config_t      g_led_config        = HARNESS_LED_CONFIG;
 const led_point_t k_rgb_matrix_center = HARNESS_CENTER;
 last_hit_t        g_last_hit_tracker;
-uint8_t           g_rgb_frame_buffer[MATRIX_ROWS][MATRIX_COLS];
+
+rgb_matrix_scratch_t g_rgb_matrix_scratch;
 
 static last_hit_t last_hit_buffer;
 static uint32_t   rgb_timer_buffer;
@@ -251,7 +252,7 @@ static effect_params_t params;
 
 static void reset_state(uint32_t start) {
     memset(leds, 0, sizeof(leds));
-    memset(g_rgb_frame_buffer, 0, sizeof(g_rgb_frame_buffer));
+    memset(&g_rgb_matrix_scratch, 0, sizeof(g_rgb_matrix_scratch));
     memset(&last_hit_buffer, 0, sizeof(last_hit_buffer));
     memset(&g_last_hit_tracker, 0, sizeof(g_last_hit_tracker));
     for (int i = 0; i < LED_HITS_TO_REMEMBER; i++) {

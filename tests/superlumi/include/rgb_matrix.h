@@ -52,9 +52,7 @@ extern const led_point_t k_rgb_matrix_center;
 extern last_hit_t g_last_hit_tracker;
 #endif
 void rgb_matrix_forget_hits(void);
-#ifdef RGB_MATRIX_FRAMEBUFFER_EFFECTS
-extern uint8_t g_rgb_frame_buffer[MATRIX_ROWS][MATRIX_COLS];
-#endif
+#include "rgb_matrix_scratch.h"
 
 // The harness has no effect enum; these stand in for the parts superlumi.c uses
 #define RGB_MATRIX_SCRIPT 60 // saved modes are 6 bits

@@ -8,12 +8,12 @@ RGB_MATRIX_EFFECT(PIXEL_FRACTAL)
 
 static bool PIXEL_FRACTAL(effect_params_t *params) {
 #        define MID_COL ((MATRIX_COLS + 1) / 2)
-    static bool     led[MATRIX_ROWS][MID_COL];
     static uint32_t wait_timer = 0;
+    bool (*led)[MID_COL] = g_rgb_matrix_scratch.fractal;
 
-    if (params->init) {
+    if (params->init && params->iter == 0) {
         rgb_matrix_set_color_all(0, 0, 0);
-        memset(led, 0, sizeof(led));
+        memset(led, 0, sizeof(g_rgb_matrix_scratch.fractal));
     }
 
     RGB_MATRIX_USE_LIMITS(led_min, led_max);

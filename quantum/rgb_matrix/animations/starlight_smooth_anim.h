@@ -5,9 +5,8 @@
 RGB_MATRIX_EFFECT(STARLIGHT_SMOOTH)
 #    ifdef RGB_MATRIX_CUSTOM_EFFECT_IMPLS
 
-static uint8_t phase_offsets[RGB_MATRIX_LED_COUNT];
-
 hsv_t STARLIGHT_SMOOTH_math(hsv_t hsv, uint8_t i, uint8_t time) {
+    uint8_t* phase_offsets = g_rgb_matrix_scratch.phase_offsets;
     if (phase_offsets[i] == 0) {
         phase_offsets[i] = random8();
     }
@@ -16,8 +15,8 @@ hsv_t STARLIGHT_SMOOTH_math(hsv_t hsv, uint8_t i, uint8_t time) {
 }
 
 bool STARLIGHT_SMOOTH(effect_params_t* params) {
-    if (params->init) {
-        memset(phase_offsets, 0, sizeof(phase_offsets));
+    if (params->init && params->iter == 0) {
+        memset(g_rgb_matrix_scratch.phase_offsets, 0, sizeof(g_rgb_matrix_scratch.phase_offsets));
     }
     return effect_runner_i(params, &STARLIGHT_SMOOTH_math);
 }

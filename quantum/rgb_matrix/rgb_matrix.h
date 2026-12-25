@@ -321,6 +321,4 @@ extern last_hit_t g_last_hit_tracker;
 // Forgets the recent key hits, so a newly started script doesn't see what was typed before
 void rgb_matrix_forget_hits(void);
 #endif
-#ifdef RGB_MATRIX_FRAMEBUFFER_EFFECTS
-extern uint8_t g_rgb_frame_buffer[MATRIX_ROWS][MATRIX_COLS];
-#endif
+#include "rgb_matrix_scratch.h"

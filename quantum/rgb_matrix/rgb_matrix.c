@@ -71,9 +71,9 @@ const led_point_t k_rgb_matrix_center = RGB_MATRIX_CENTER;
 // globals
 rgb_config_t rgb_matrix_config; // TODO: would like to prefix this with g_ for global consistancy, do this in another pr
 uint32_t     g_rgb_timer;
-#ifdef RGB_MATRIX_FRAMEBUFFER_EFFECTS
-uint8_t g_rgb_frame_buffer[MATRIX_ROWS][MATRIX_COLS] = {{0}};
-#endif // RGB_MATRIX_FRAMEBUFFER_EFFECTS
+#ifdef RGB_MATRIX_EFFECT_SCRATCH
+rgb_matrix_scratch_t g_rgb_matrix_scratch;
+#endif
 #ifdef RGB_MATRIX_KEYREACTIVE_ENABLED
 last_hit_t g_last_hit_tracker;
 #endif // RGB_MATRIX_KEYREACTIVE_ENABLED
@@ -260,7 +260,8 @@ void rgb_matrix_handle_key_event(uint8_t row, uint8_t col, bool pressed) {
     if (pressed)
 #    endif // defined(RGB_MATRIX_KEYRELEASES)
     {
-        if (rgb_matrix_get_mode() == RGB_MATRIX_TYPING_HEATMAP) {
+        // The selected mode can change between slices of another effect.
+        if (rgb_current_effect == RGB_MATRIX_TYPING_HEATMAP && rgb_matrix_get_mode() == RGB_MATRIX_TYPING_HEATMAP) {
             process_rgb_matrix_typing_heatmap(row, col);
         }
     }
@@ -368,7 +369,12 @@ static void rgb_task_start(void) {
 #endif // RGB_MATRIX_TIMEOUT > 0
                              false;
 
-    // Set effect to be renedered
+#ifdef RGB_MATRIX_EFFECT_SCRATCH
+    // A mode change can restart rendering before flush. If the interrupted
+    // effect reused the scratch space, even the last flushed mode needs init.
+    if (rgb_current_effect != rgb_last_effect) rgb_last_effect = UINT8_MAX;
+#endif
+    // Set effect to be rendered
     rgb_current_effect = suspend_backlight || !rgb_matrix_config.enable ? 0 : rgb_matrix_get_mode();
 #ifdef RGB_MATRIX_INDICATORS_WHEN_DISABLED
     // Indicators stay on while the matrix is disabled, but not while it's suspended or timed out.

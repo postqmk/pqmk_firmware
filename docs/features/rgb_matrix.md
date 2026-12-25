@@ -535,6 +535,41 @@ rgb_matrix_mode(RGB_MATRIX_CUSTOM_my_cool_effect);
 
 For inspiration and examples, check out the built-in effects under `quantum/rgb_matrix/animations/`.
 
+### Shared effect storage
+
+Only one RGB Matrix effect renders at a time. Pixel Flow, Pixel Fractal,
+Starlight Smooth, Digital Rain and Typing Heatmap share one scratch buffer.
+The compiler sizes it for the largest enabled member, including any alignment
+padding. Builds without scratch users allocate no buffer. Explicitly defining
+`RGB_MATRIX_FRAMEBUFFER_EFFECTS` reserves the frame array even if you supply
+your own framebuffer effect.
+
+With `RGB_MATRIX_CUSTOM_USER = yes` in `rules.mk`, define the type your
+custom effects need in `config.h`. This example gives two effects access
+to the same memory.
+
+```c
+#define RGB_MATRIX_USER_SCRATCH union { uint8_t phase[RGB_MATRIX_LED_COUNT]; rgb_t trail[12]; }
+```
+
+In one user effect, initialize the member on the first slice of a new mode.
+Its contents persist between frames while that effect remains active.
+
+```c
+uint8_t *phase = g_rgb_matrix_scratch.user.phase;
+if (params->init && params->iter == 0) {
+    memset(phase, 0, sizeof(g_rgb_matrix_scratch.user.phase));
+}
+```
+
+A second user effect can use `g_rgb_matrix_scratch.user.trail`. Keyboard
+effects use `RGB_MATRIX_KB_SCRATCH` and `g_rgb_matrix_scratch.kb` in the
+same way. Each type is included only when its custom effects are enabled.
+
+All members overlap, including the existing `g_rgb_frame_buffer` array.
+Use your member only inside the effect's render calls. A mode change can
+interrupt a frame, and the next effect may overwrite the data immediately.
+Keep state needed by indicators, key handlers or background tasks separate.
 
 ## Colors {#colors}
 

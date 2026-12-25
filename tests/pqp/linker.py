@@ -909,6 +909,69 @@ def check_bounce_wrap():
     print("PASS bounce counts across the 16-bit timer wrap")
 
 
+def check_effect_scratch():
+    io = Linker()
+    client = Client(io)
+    doc = client.describe()
+    frame_bytes = doc["matrix"]["rows"] * doc["matrix"]["cols"]
+    lighting = next(s for s in doc["subsystems"] if s["id"] == 3)
+    effects = next(s for s in lighting["settings"] if s["name"] == "effect")
+    modes = {label: mode for mode, label in effects["choices"]}
+    scratch = io.symbols["g_rgb_matrix_scratch"]
+    u = io.machine
+
+    # Exercise the real render loop, without the LED hardware.
+    for name in (
+        "rgb_matrix_set_color_all",
+        "rgb_matrix_update_pwm_buffers",
+        "rgb_matrix_indicators",
+        "rgb_matrix_indicators_advanced",
+    ):
+        address = io.symbols[name] & ~1
+        u.hook_add(UC_HOOK_CODE, io.stub, name, address, address)
+
+    def select(label):
+        client.setting("set", 3, "effect", modes[label])
+        io.call("rgb_matrix_task")  # STARTING
+
+    def render():
+        io.call("rgb_matrix_task")
+
+    def snapshot():
+        return bytes(u.mem_read(scratch, frame_bytes))
+
+    u.mem_write(io.symbols["rgb_matrix_config"], bytes([5, 85, 255, 128, 128, 255, 0, 0]))
+    select("Pixel Flow")
+    for _ in range(32):
+        render()
+        if u.mem_read(io.symbols["rgb_last_effect"], 1)[0] == modes["Pixel Flow"]:
+            break
+    else:
+        raise AssertionError("Pixel Flow did not flush")
+    assert any(snapshot())
+
+    # A heatmap press while the previous effect still owns the array must
+    # not scribble over it. Once rendering starts, later slices keep hits.
+    before = snapshot()
+    client.setting("set", 3, "effect", modes["Typing Heatmap"])
+    io.call("rgb_matrix_handle_key_event", 0, 0, 1)
+    assert snapshot() == before
+    render()  # STARTING
+    render()  # first slice
+    assert not any(snapshot())
+    io.call("rgb_matrix_handle_key_event", 0, 0, 1)
+    render()
+    assert any(snapshot())
+
+    # Abort before flush. Pixel Flow is still the last displayed effect,
+    # and its deadline is in the future. It must rebuild the array now.
+    u.mem_write(scratch, bytes(frame_bytes))
+    select("Pixel Flow")
+    render()
+    assert any(snapshot())
+    print("PASS interrupted RGB effects reacquire scratch and retain mid-frame hits")
+
+
 def check_missing_effect():
     io = Linker()
     client = Client(io)
@@ -1049,6 +1112,7 @@ if __name__ == "__main__":
     check_slot_keycodes()
     check_edit_actions()
     check_hidden_edit()
+    check_effect_scratch()
     check_missing_effect()
     check_reset()
     check_side_reset()

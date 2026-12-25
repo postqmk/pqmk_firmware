@@ -120,6 +120,7 @@ def build_harness(confirm_key=CONFIRM_KEY, confirm_with=CONFIRM_WITH, defines=()
     inputs = [header] + [QMK_FIRMWARE / s for s in SOURCES]
     inputs += list((QMK_FIRMWARE / 'tests/superlumi/include').glob('*.h'))
     inputs += list((QMK_FIRMWARE / 'quantum/superlumi').glob('*.h'))
+    inputs.append(QMK_FIRMWARE / 'quantum/rgb_matrix/rgb_matrix_scratch.h')
     inputs += list((QMK_FIRMWARE / 'quantum/rgb_matrix/animations').rglob('*.h'))
     if binary.exists() and binary.stat().st_mtime >= max(p.stat().st_mtime for p in inputs):
         return binary
