@@ -452,6 +452,11 @@ Limit how hot surrounding keys get from each press.
 #define RGB_MATRIX_TYPING_HEATMAP_AREA_LIMIT 16
 ```
 
+For a fixed layout with one LED per key and no other LEDs, define
+`RGB_MATRIX_TYPING_HEATMAP_PER_LED` to store heat by LED index and
+render each slice directly. The default matrix lookup supports custom
+mappings and multiple LEDs per key. The slim option takes precedence.
+
 Remove the spread effect entirely.
 
 ```c

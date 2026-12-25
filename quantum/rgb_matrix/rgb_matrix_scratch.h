@@ -17,6 +17,10 @@
 typedef union {
 #    ifdef RGB_MATRIX_FRAMEBUFFER_EFFECTS
     uint8_t frame[MATRIX_ROWS][MATRIX_COLS];
+#        if defined(ENABLE_RGB_MATRIX_TYPING_HEATMAP) && defined(RGB_MATRIX_TYPING_HEATMAP_PER_LED) && !defined(RGB_MATRIX_TYPING_HEATMAP_SLIM)
+#            define RGB_MATRIX_USE_LED_HEATMAP
+    uint8_t heat[RGB_MATRIX_LED_COUNT];
+#        endif
 #    endif
 #    ifdef ENABLE_RGB_MATRIX_PIXEL_FLOW
     rgb_t flow[RGB_MATRIX_LED_COUNT];

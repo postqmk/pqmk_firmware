@@ -20,6 +20,27 @@ void process_rgb_matrix_typing_heatmap(uint8_t row, uint8_t col) {
 #        ifdef RGB_MATRIX_TYPING_HEATMAP_SLIM
     // Limit effect to pressed keys
     g_rgb_frame_buffer[row][col] = qadd8(g_rgb_frame_buffer[row][col], RGB_MATRIX_TYPING_HEATMAP_INCREASE_STEP);
+#        elif defined(RGB_MATRIX_USE_LED_HEATMAP)
+    // For one-to-one layouts, visit LEDs directly instead of scanning
+    // the matrix and mapping every cell back to its LED on each slice.
+    uint8_t pressed = g_led_config.matrix_co[row][col];
+    if (pressed == NO_LED) return;
+    uint8_t *heat = g_rgb_matrix_scratch.heat;
+    uint8_t x = g_led_config.point[pressed].x, y = g_led_config.point[pressed].y;
+    for (uint8_t i = 0; i < RGB_MATRIX_LED_COUNT; i++) {
+        uint8_t amount = RGB_MATRIX_TYPING_HEATMAP_INCREASE_STEP;
+        if (i != pressed) {
+            uint8_t a = g_led_config.point[i].x, b = g_led_config.point[i].y;
+            uint8_t dx = a > x ? a - x : x - a;
+            if (dx >= RGB_MATRIX_TYPING_HEATMAP_SPREAD) continue;
+            uint8_t dy = b > y ? b - y : y - b;
+            if (dy >= RGB_MATRIX_TYPING_HEATMAP_SPREAD) continue;
+            uint8_t dist = sqrt16((uint16_t)dx * dx + (uint16_t)dy * dy);
+            amount = qsub8(RGB_MATRIX_TYPING_HEATMAP_SPREAD, dist);
+            if (amount > RGB_MATRIX_TYPING_HEATMAP_AREA_LIMIT) amount = RGB_MATRIX_TYPING_HEATMAP_AREA_LIMIT;
+        }
+        heat[i] = qadd8(heat[i], amount);
+    }
 #        else
     if (g_led_config.matrix_co[row][col] == NO_LED) { // skip as pressed key doesn't have an led position
         return;
@@ -58,7 +79,11 @@ bool TYPING_HEATMAP(effect_params_t* params) {
 
     if (params->init && params->iter == 0) {
         rgb_matrix_set_color_all(0, 0, 0);
+#        ifdef RGB_MATRIX_USE_LED_HEATMAP
+        memset(g_rgb_matrix_scratch.heat, 0, sizeof g_rgb_matrix_scratch.heat);
+#        else
         memset(g_rgb_frame_buffer, 0, sizeof g_rgb_frame_buffer);
+#        endif
     }
 
     // The heatmap animation might run in several iterations depending on
@@ -74,6 +99,17 @@ bool TYPING_HEATMAP(effect_params_t* params) {
     }
 
     // Render heatmap & decrease
+#        ifdef RGB_MATRIX_USE_LED_HEATMAP
+    uint8_t *heat = g_rgb_matrix_scratch.heat;
+    for (uint8_t i = led_min; i < led_max; i++) {
+        RGB_MATRIX_TEST_LED_FLAGS();
+        uint8_t val = heat[i];
+        hsv_t   hsv = {170 - qsub8(val, 85), rgb_matrix_config.hsv.s, scale8((qadd8(170, val) - 170) * 3, rgb_matrix_config.hsv.v)};
+        rgb_t   rgb = rgb_matrix_hsv_to_rgb(hsv);
+        rgb_matrix_set_color(i, rgb.r, rgb.g, rgb.b);
+        if (decrease_heatmap_values) heat[i] = qsub8(val, 1);
+    }
+#        else
     uint8_t count = 0;
     for (uint8_t row = 0; row < MATRIX_ROWS && count < RGB_MATRIX_LED_PROCESS_LIMIT; row++) {
         for (uint8_t col = 0; col < MATRIX_COLS && RGB_MATRIX_LED_PROCESS_LIMIT; col++) {
@@ -106,6 +142,7 @@ bool TYPING_HEATMAP(effect_params_t* params) {
         }
     }
 
+#        endif
     return rgb_matrix_check_finished_leds(led_max);
 }
 
