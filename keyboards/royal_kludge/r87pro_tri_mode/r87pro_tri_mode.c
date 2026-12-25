@@ -301,22 +301,6 @@ static uint8_t device_led(connection_host_t host) {
     }
 }
 
-// Blink the device key until connected: fast while pairing, slow otherwise.
-static void connection_indicator_render(void) {
-    connection_host_t host = connection_get_host();
-    uint8_t           led  = device_led(host);
-
-    if (led == NO_LED || *md_getp_state() == MD_STATE_CONNECTED) {
-        return;
-    }
-
-    rgb_t color = host == CONNECTION_HOST_2P4GHZ ? (rgb_t){0xFF, 0x00, 0x00} : (rgb_t){0x00, 0x00, 0xFF};
-    if (!blink_phase(linker_is_pairing() ? 200 : 500)) {
-        color = COLOR_OFF;
-    }
-    rgb_matrix_set_color(led, color.r, color.g, color.b);
-}
-
 /* Battery and charging */
 
 typedef struct {
@@ -704,7 +688,7 @@ bool rgb_matrix_indicators_advanced_kb(uint8_t led_min, uint8_t led_max) {
         return false;
     }
 
-    connection_indicator_render();
+    connection_indicator_render(device_led(connection_get_host()));
     if (!rgb_record_is_editing()) {
         battery_indicator_render();
     }
