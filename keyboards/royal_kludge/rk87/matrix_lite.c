@@ -89,3 +89,25 @@ bool matrix_scan_custom(matrix_row_t current_matrix[]) {
     }
     return changed;
 }
+
+#ifdef LOW_POWER_ENABLE
+#    include "low_power.h"
+
+void low_power_matrix_arm(void) {
+    // Sink87G 2101 at 0x5ec2. All 17 drives low, only senses pulled up.
+    P6PCR = 0;
+    P5PCR &= ~0x87;
+    P4PCR &= ~0x6d;
+    P6 = 0;
+    P5 &= ~0x87;
+    P4 &= ~0x6d;
+    for (uint8_t bit = 0; bit < 4; ++bit)
+        low_power_matrix_wake_line(0x70 + bit, LOW_POWER_EDGE_FALLING);
+    low_power_matrix_wake_line(0x53, LOW_POWER_EDGE_FALLING);
+    low_power_matrix_wake_line(0x54, LOW_POWER_EDGE_FALLING);
+}
+
+void low_power_matrix_disarm(void) {
+    matrix_init_custom();
+}
+#endif

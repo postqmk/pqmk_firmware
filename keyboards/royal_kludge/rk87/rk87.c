@@ -2,6 +2,76 @@
 #include "sh68f90/ports.h"
 #include "quantum.h"
 #include "usb_device_state.h"
+#ifdef CONNECTION_ENABLE
+#    include "connection.h"
+#endif
+#ifdef LOW_POWER_ENABLE
+#    include "low_power.h"
+#endif
+
+#ifdef WIRELESS_DRIVER_BK3632
+
+#    ifdef LOW_POWER_ENABLE
+#        include "rk87_power.h"
+#    endif
+
+// Both boards select USB on P5.5 high (2101 at 0x6c24, 2149 at 0x6db7).
+// Apply a stable position once so Fn overrides last until the next edge.
+SH68F90_BIT(mode_usb, 0x8d);
+#    ifdef RK87_RADIO_SWITCH
+SH68F90_BIT(mode_bt, 0x8e);
+#    endif
+
+__attribute__((weak)) void rk87_wireless_on_user(void) {
+    connection_set_host_noeeprom(CONNECTION_HOST_2P4GHZ);
+}
+
+static void mode_switch_task(void) {
+    enum { SWITCH_UNKNOWN, SWITCH_USB, SWITCH_DONGLE, SWITCH_BT };
+    static uint16_t changed;
+    static uint8_t  sample, applied;
+    uint8_t         position = mode_usb ? SWITCH_USB : SWITCH_DONGLE;
+#    ifdef RK87_RADIO_SWITCH
+    if (position != SWITCH_USB && mode_bt) position = SWITCH_BT;
+#    endif
+    if (position != sample) {
+        sample  = position;
+        changed = timer_read();
+    } else if (position != applied && timer_elapsed(changed) >= 20) {
+        applied = position;
+        if (position == SWITCH_USB)
+            connection_set_host_noeeprom(CONNECTION_HOST_USB);
+#    ifdef RK87_RADIO_SWITCH
+        else if (position == SWITCH_DONGLE)
+            connection_set_host_noeeprom(CONNECTION_HOST_2P4GHZ);
+#    endif
+        else
+            rk87_wireless_on_user();
+    }
+}
+
+void keyboard_post_init_kb(void) {
+    P5CR &= ~0x20;
+    P5PCR |= 0x20;
+#    ifdef RK87_RADIO_SWITCH
+    P5CR &= ~0x40;
+    P5PCR |= 0x40;
+    P7CR &= ~0xa0;
+    P7PCR = (P7PCR & ~0x20) | 0x80;
+#    endif
+#    ifdef LOW_POWER_ENABLE
+    rk87_power_init();
+#    endif
+    keyboard_post_init_user();
+}
+
+#endif
+
+void housekeeping_task_kb(void) {
+#ifdef WIRELESS_DRIVER_BK3632
+    mode_switch_task();
+#endif
+}
 
 static bool win_locked;
 
@@ -23,6 +93,12 @@ void led_init_ports(void) {
 
 static void update_indicators(void) {
     bool active = usb_device_state_get_configure_state() == USB_DEVICE_STATE_CONFIGURED;
+#ifdef CONNECTION_ENABLE
+    active = active || connection_get_host() != CONNECTION_HOST_USB;
+#endif
+#ifdef LOW_POWER_ENABLE
+    active = active && low_power_get_level() == LOW_POWER_ACTIVE;
+#endif
     caps_led = !(active && caps_locked);
     win_led  = !(active && win_locked);
 }
@@ -37,6 +113,12 @@ void notify_usb_device_state_change_kb(struct usb_device_state state) {
     notify_usb_device_state_change_user(state);
     update_indicators();
 }
+
+#ifdef CONNECTION_ENABLE
+void host_connect_active_driver_kb(connection_host_t host) {
+    update_indicators();
+}
+#endif
 
 #endif
 
