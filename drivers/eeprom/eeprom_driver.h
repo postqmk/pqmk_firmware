@@ -20,6 +20,9 @@
 #include "eeprom.h"
 
 void eeprom_driver_init(void);
+#ifdef EEPROM_DRIVER_TASK
+void eeprom_driver_task(void);
+#endif
 void eeprom_driver_format(bool erase);
 void eeprom_driver_erase(void);
 
