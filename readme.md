@@ -32,6 +32,7 @@ PQMK is an independent project. It is not affiliated with or endorsed by the QMK
 - The [Ducky One 3 SF (DKON2167ST)](keyboards/ducky/one3/sf/) supports ANSI and experimental ISO in one image per keymap. It uses PDMA for per-key RGB and saves settings in flash. At startup, DIP 1 enables the function-row shortcut and DIP 2 selects 6KRO (on) or NKRO (off). The default keymap includes PQP and SuperLumi.
 - The [Ducky One 3 RGB full-size (108-key ANSI)](keyboards/ducky/one3/full/) shares the SF’s GPIO scanner, PDMA lighting and Data Flash support. **Experimental, tested only in the emulator.**
 - The [Royal Kludge R87 Pro (tri-mode)](keyboards/royal_kludge/r87pro_tri_mode/) supports USB, Bluetooth and 2.4 GHz.
+- The [Royal Kludge RK87 Tri-Mode and Sink87G RGB](keyboards/royal_kludge/rk87/) use the SinoWealth SH68F90 platform. Both support USB NKRO, media keys, PQP with mcc51, Bluetooth and [2.4 GHz typing](docs/features/wireless.md#bk3632-compatible-spi-modules). Bluetooth on the Sink87G RGB is experimental.
 
 See [the wireless documentation](docs/features/wireless.md) for the details.
 

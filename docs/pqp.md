@@ -1,7 +1,7 @@
 # PQP: Post Quantum Protocol
 
 ::: warning
-PQP 1.0 is experimental. The R87 Pro Tri Mode, Ducky One 3 SF and One 3 Full enable PQP by default. **Export VIA data before changing firmware.** First boot on a different storage format resets the dynamic map and macros. See [migration](#build-options-and-migration) and the [implementation log](#implementation-log).
+PQP 1.0 is experimental. The R87 Pro Tri Mode, Ducky One 3 SF and One 3 Full enable PQP by default. The [RK87 Tri-Mode and Sink87G RGB](../keyboards/royal_kludge/rk87/readme.md#pqp-over-usb) also enable PQP by default when built with mcc51. **Export VIA data before changing firmware.** First boot on a different storage format resets the dynamic map and macros. See [migration](#build-options-and-migration) and the [implementation log](#implementation-log).
 :::
 
 PQP is one protocol between a PQMK keyboard and a program on the computer. It replaces VIA, Vial-style extensions, SuperLumi's upload commands, the raw HID bootloader request and any other one-off raw HID command with a single set of rules for framing, discovery, bulk data, events and user consent.
@@ -436,7 +436,7 @@ pqmk lint -kb ducky/one3/sf -km default
 pqmk compile -kb ducky/one3/sf -km default
 ```
 
-`PQP_ENABLE = yes` enables raw HID and dynamic keymaps and excludes VIA and legacy raw bootloader commands. The supplied keymaps enable SuperLumi. Add `-e PQP_BOOTLOADER_ENABLE=yes` only for builds that should offer a physically confirmed bootloader restart. Check Device capability bit 0. `pqmk bootloader` and `pqmk superlumi-upload` default to PQP. For older devices explicitly pass `--legacy`. Neither command retries through the legacy protocol automatically.
+`PQP_ENABLE = yes` enables raw HID and dynamic keymaps and excludes VIA and legacy raw bootloader commands. The R87 Pro and One 3 default keymaps enable SuperLumi. The RK87 Tri-Mode and Sink87G RGB use the EEPROM shadow provider without SuperLumi. Add `-e PQP_BOOTLOADER_ENABLE=yes` only for builds that should offer a physically confirmed bootloader restart. Check Device capability bit 0. `pqmk bootloader` and `pqmk superlumi-upload` default to PQP. For older devices explicitly pass `--legacy`. Neither command retries through the legacy protocol automatically.
 
 ### Preserving a keymap
 
@@ -478,7 +478,7 @@ Dynamic rule capabilities (subsystem 8) describe the supported basic keys. Keybo
 
 ### Connection and power (0x05)
 
-The R87 Pro exposes a six-byte
+The R87 Pro and the writable RK87 Tri-Mode and Sink87G RGB builds share the same six-byte
 `power` reply. A client can request it with `pqmk pqp power`. Check
 the subsystem directory first. The transport used for the query can
 differ from the host being selected.
@@ -492,8 +492,10 @@ differ from the host being selected.
 | 4 | Charge state | Disconnected 0, charging 1, full 2, unknown 255 |
 | 5 | Last wake reason | None 0, matrix 1, pin 2, host 3, explicit wake request 4 |
 
-Battery events (group 4) use the same encoding as byte 2. Show 255 as
-unavailable.
+Battery events (group 4) use the same encoding as byte 2. On both RK87 models,
+the radio supplies the gauge only while wireless is active. USB returns
+the last sampled value since boot, which can be stale. Show 255 as
+unavailable. The Sink87G has no charger reading. The Tri-Mode has a separate charge completion pin.
 
 `sleep_ms` (5/1) changes the idle Sleep timeout in RAM. The range starts
 at 1,000 ms and ends at the earlier of 600,000 ms and the board's enabled
@@ -515,7 +517,10 @@ matching token within two seconds after confirmation. The firmware
 allows the reply to leave before changing drivers. Reconnect and
 rediscover afterwards.
 
-The R87 Pro selector can veto a change.
+The R87 Pro selector can veto a change. The RK87 Tri-Mode and Sink87G
+accept a temporary override until the next switch edge or restart.
+The saved wireless preference stays intact. Only USB carries PQP on
+these boards, so return with Fn + T before sending more requests.
 
 To add a board, set `PQP_POWER_ENABLE = yes` and `LOW_POWER_ENABLE = yes`
 in the PQP keymap with physical confirmation enabled. Implement the two
@@ -553,7 +558,7 @@ Record changes here with the date, evidence, resulting behaviour, compatibility 
 | 2026-12-19 | Full VIA capacity leaves no reserved rule region, and none of these boards has analog switches. | Keep four volatile slots per rule kind and volatile behaviour settings on the R87 Pro. Analog requires an explicit provider. Older tools can ignore both subsystems. | Upload and inspect native slot counts in the R87 Pro ELF. Test the synthetic driver on both Full capacities. |
 | 2026-12-19 | Changing a Make feature override reused a stale directory during an incremental bootloader build. | Re-evaluate metadata on every build and preserve the generated header timestamp only for identical bytes. No wire change. | Switch flags in one object directory and assert the expected profile before simulation. |
 | 2026-12-19 | Valid colour previews returned `OK` with a new HSV value while the matrix was off, or while an RGBLight effect retained a channel. A subsequent `GET` returned the old value. | Store the preview in RAM even when a channel is currently unused. Keep the effect and saved record unchanged. No wire change. | Seed 1, step 310 on `sf-128` and step 100 on `side`. Compare each lighting operation with all four live values. |
-| 2026-12-23 | A second buffer for restoring a complete keymap can exceed the available RAM. | Borrow the EEPROM shadow and share RGB confirmation across providers. PQP 1.0 frames are unchanged. | Test rollback, interrupted publication, map and macro edits, combined restore and cold boot. |
+| 2026-12-23 | A separate 976-byte restore exceeds the Sink87G XRAM budget. | Borrow the EEPROM shadow and share RGB confirmation across providers. PQP 1.0 frames are unchanged. | Test rollback, interrupted publication, map and macro edits, combined restore and cold boot. |
 | 2026-12-24 | The One 3 SF synthetic analog build exceeded its flash budget by 128 bytes after adding display acknowledgement. | Encode PDMA data with a 128-byte nibble table. Both One 3 models retain the same flash partitions and waveform. | Compare all 256 channel values on both layouts and simulate a delayed frame and a PDMA abort. Check interrupt timing on hardware. |
 | 2026-12-24 | A battery driver can start without a reading, a tap dance can outlive a rule change and read-only builds can subscribe without confirmation. | Report unknown until the first valid sample, refuse rule changes during active dances and end subscriptions on USB session changes. | Run battery unit tests, Linker power and tap-dance tests, and One 3 core reset and suspend tests. |
 | 2026-12-26 | The R87 Pro now uses PQP by default. | Build `default` for PQP and `static` for the fixed keymap. Export VIA mappings before upgrading. | Confirmed PQP on hardware over USB and the stock 2.4 GHz dongle. Radio contention during sustained typing remains unmeasured. |
