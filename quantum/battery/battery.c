@@ -34,10 +34,10 @@ static void handle_percent_changed(void) {
 
 void battery_task(void) {
     static uint32_t bat_timer = 0;
-    if (timer_elapsed32(bat_timer) > BATTERY_SAMPLE_INTERVAL) {
+    if (scan_elapsed32(bat_timer) > BATTERY_SAMPLE_INTERVAL) {
         if (sample_battery()) handle_percent_changed();
 
-        bat_timer = timer_read32();
+        bat_timer = scan_time32();
     }
 }
 

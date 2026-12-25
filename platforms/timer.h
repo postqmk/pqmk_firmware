@@ -44,6 +44,32 @@ uint32_t timer_read32(void);
 uint16_t timer_elapsed(uint16_t last);
 uint32_t timer_elapsed32(uint32_t last);
 
+// The foreground owns this snapshot. Only compare timestamps from the
+// same clock. Interrupts, blocking waits and code outside keyboard_task()
+// must use the live timer.
+#ifdef SCAN_TIME_ENABLE
+#    ifndef SCAN_TIME_STORAGE
+#        define SCAN_TIME_STORAGE
+#    endif
+extern SCAN_TIME_STORAGE uint32_t scan_timestamp;
+
+static inline uint32_t scan_time32(void) {
+    return scan_timestamp;
+}
+
+static inline uint16_t scan_time(void) {
+    return (uint16_t)scan_timestamp;
+}
+
+static inline uint32_t scan_elapsed32(uint32_t last) {
+    return TIMER_DIFF_32(scan_timestamp, last);
+}
+#else
+#    define scan_time32() timer_read32()
+#    define scan_time() timer_read()
+#    define scan_elapsed32(last) timer_elapsed32(last)
+#endif
+
 // Utility functions to check if a future time has expired & autmatically handle time wrapping if checked / reset frequently (half of max value)
 #define timer_expired(current, future) ((uint16_t)(current - future) < UINT16_MAX / 2)
 #define timer_expired32(current, future) ((uint32_t)(current - future) < UINT32_MAX / 2)

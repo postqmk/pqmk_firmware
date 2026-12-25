@@ -230,7 +230,7 @@ static uint32_t last_matrix_scan_count = 0;
 void matrix_scan_perf_task(void) {
     matrix_scan_count++;
 
-    uint32_t timer_now = timer_read32();
+    uint32_t timer_now = scan_time32();
     if (TIMER_DIFF_32(timer_now, matrix_timer) >= 1000) {
 #    if defined(CONSOLE_ENABLE)
         dprintf("matrix scan frequency: %lu\n", matrix_scan_count);
@@ -596,9 +596,14 @@ static inline void generate_tick_event(void) {
     // Tapping and one-shot timeouts are the only consumers of idle ticks.
 #if !defined(NO_ACTION_TAPPING) || !defined(NO_ACTION_ONESHOT)
     static uint16_t last_tick = 0;
-    const uint16_t  now       = timer_read();
+    const uint16_t  now       = scan_time();
     if (TIMER_DIFF_16(now, last_tick) != 0) {
+#    ifdef SCAN_TIME_ENABLE
+        // MAKE_TICK_EVENT would read the clock again after the tick check.
+        action_exec((keyevent_t){.time = now, .type = TICK_EVENT});
+#    else
         action_exec(MAKE_TICK_EVENT);
+#    endif
         last_tick = now;
     }
 #endif
@@ -741,8 +746,15 @@ void quantum_task(void) {
     host_task();
 }
 
+#ifdef SCAN_TIME_ENABLE
+SCAN_TIME_STORAGE uint32_t scan_timestamp;
+#endif
+
 /** \brief Main task that is repeatedly called as fast as possible. */
 void keyboard_task(void) {
+#ifdef SCAN_TIME_ENABLE
+    scan_timestamp = timer_read32();
+#endif
     __attribute__((unused)) bool activity_has_occurred = false;
     if (matrix_task()) {
         last_matrix_activity_trigger();

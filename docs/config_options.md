@@ -410,6 +410,10 @@ Use these to enable or disable building certain features. The more you have enab
   * MAGIC actions (BOOTMAGIC without the boot)
 * `BOOTMAGIC_ENABLE`
   * Enable Bootmagic
+* `SCAN_TIME_ENABLE`
+  * Set `SCAN_TIME_ENABLE = yes` in `rules.mk` to sample the local millisecond timer once at the start of each `keyboard_task()`. Idle ticks, scan statistics and battery sampling share that timestamp. Disabled by default.
+  * In foreground tasks, `scan_time()` and `scan_time32()` return its low 16 bits and full 32 bits. Use `scan_elapsed32(last)` with a previous scan timestamp. With the option off, these use the corresponding live timers.
+  * Use live timers for blocking waits, interrupts and tasks that also run outside `keyboard_task()`. Keep timestamps from synchronized split clocks separate.
 * `MOUSEKEY_ENABLE`
   * Mouse keys
 * `EXTRAKEY_ENABLE`
