@@ -1,0 +1,9 @@
+{
+    "keyboard_name": "Onekey MCS-51",
+    "processor": "mcs51",
+    "bootloader": "custom",
+    "matrix_pins": {
+        "direct": [[1]]
+    },
+    "eeprom": {"driver": "transient"}
+}

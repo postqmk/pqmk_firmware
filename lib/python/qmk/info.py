@@ -744,6 +744,12 @@ def _extract_rules_mk(info_data, rules):
     if info_data['processor'] in CHIBIOS_PROCESSORS:
         arm_processor_rules(info_data, rules)
 
+    elif info_data['processor'] == 'mcs51':
+        info_data['processor_type'] = 'mcs51'
+        info_data['platform'] = 'MCS51'
+        info_data['platform_key'] = 'mcs51'
+        info_data['protocol'] = info_data['processor'].upper()
+
     elif info_data['processor'] in LUFA_PROCESSORS + VUSB_PROCESSORS:
         avr_processor_rules(info_data, rules)
 

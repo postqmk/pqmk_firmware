@@ -539,7 +539,7 @@ $(INTERMEDIATE_OUTPUT)_CONFIG := $(CONFIG_H) $(POST_CONFIG_H)
 # Default target.
 all: build check-size
 
-build: elf cpfirmware
+build: $(or $(LINK_TARGET),elf) cpfirmware
 check-size: build
 check-md5: build
 objs-size: build
@@ -563,7 +563,7 @@ top-symbols: build
 endif
 
 include $(BUILDDEFS_PATH)/show_options.mk
-include $(BUILDDEFS_PATH)/common_rules.mk
+include $(or $(PLATFORM_RULES),$(BUILDDEFS_PATH)/common_rules.mk)
 
 # Ensure we have generated files available for each of the objects
 define GEN_FILES

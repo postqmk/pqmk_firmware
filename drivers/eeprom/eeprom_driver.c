@@ -50,11 +50,16 @@ void eeprom_write_dword(uint32_t *addr, uint32_t value) {
 }
 
 void eeprom_update_block(const void *buf, void *addr, size_t len) {
+#ifdef EEPROM_TRANSIENT
+    // Avoid a variable-length stack buffer.
+    eeprom_write_block(buf, addr, len);
+#else
     uint8_t read_buf[len];
     eeprom_read_block(read_buf, addr, len);
     if (memcmp(buf, read_buf, len) != 0) {
         eeprom_write_block(buf, addr, len);
     }
+#endif
 }
 
 void eeprom_update_byte(uint8_t *addr, uint8_t value) {
