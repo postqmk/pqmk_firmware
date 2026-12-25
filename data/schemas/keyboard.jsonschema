@@ -197,7 +197,7 @@
             "properties": {
                 "driver": {
                     "type": "string",
-                    "enum": ["adc", "custom", "vendor"]
+                    "enum": ["adc", "bk3632", "custom", "vendor"]
                 },
                 "adc": {
                     "type": "object",

@@ -89,6 +89,124 @@ The keyboard then powers down while USB is the active host and suspended, and ke
 
 A host can have several profiles, for example a Bluetooth module that remembers three paired devices. Set `profile_count`, `get_profile` and `set_profile` in its driver, and optionally `unpair`. The `QK_BLUETOOTH_PROFILE*` and `QK_BLUETOOTH_UNPAIR` keycodes act on the `CONNECTION_HOST_BLUETOOTH` host, whether or not it is active; other hosts' profiles can be changed with `connection_set_profile(host, profile)`, `connection_next_profile(host)`, `connection_prev_profile(host)` and `connection_unpair(host)`. The driver is responsible for remembering the profile across restarts if needed.
 
+## BK3632-compatible SPI modules
+
+This experimental driver implements the radio protocol observed in Royal Kludge RK87 update 2149
+and Sink87G RGB revision 2101.
+Compatibility depends on the firmware already running on the radio. Check the command format,
+timing and pin directions for each board, even if the package is marked BK3632.
+PQMK uses the module's installed firmware and does not replace it.
+
+Select the driver in `rules.mk`. It enables connection hosts and registers Bluetooth and 2.4 GHz
+when `bk3632_init()` runs. Leave `BLUETOOTH_ENABLE` off so the Bluetooth host is available.
+Reserve two slots in `CONNECTION_MAX_HOSTS`. For boards that only use the dongle, define
+`BK3632_DONGLE_ONLY` in `config.h` to register just the 2.4 GHz host and use one slot.
+
+```make
+WIRELESS_DRIVER = bk3632
+```
+
+With PQMK GPIO, define these pins in `config.h`. These example pin numbers are for illustration.
+
+```c
+#define BK3632_SCK_PIN  B1
+#define BK3632_MOSI_PIN B2
+#define BK3632_MISO_PIN B3
+#define BK3632_CS_PIN   B4
+#define BK3632_WAKE_PIN B5
+#define BK3632_ACK_PIN  D7
+```
+
+The software SPI transport drives WAKE and CS low in sequence, clocks bytes MSB first,
+then releases the outputs and checks for a transition on ACK. If your platform needs
+direct port access, define `BK3632_CUSTOM_PINS` and supply `bk3632_pins.h` as on the
+[RK87 family](../../keyboards/royal_kludge/rk87/bk3632_pins.h). The defaults for
+`BK3632_CS_DELAY`, `BK3632_ACK_ATTEMPTS` and `BK3632_ACK_DELAY` are 10, 60 and 30.
+Delays use microseconds with generic GPIO or the custom header's `BK_DELAY` unit.
+To replace the entire transport, use `BK3632_TRANSPORT = custom` in `rules.mk`
+and implement the transport functions declared in `bk3632.h`. A status read
+must allow time for the response and return four bytes.
+
+On radios with delayed Bluetooth acknowledgements, set `BK3632_BT_ACK_MS`
+in `config.h` (10 on the Sink87G RGB). The driver checks ACK in housekeeping
+while scanning continues. It sends the next report as soon as the radio
+acknowledges the current one. After three retries it backs off for 250 ms.
+A malformed status reply pauses delivery for a single recheck after 4 ms.
+A confirmed disconnect or profile change discards pending reports.
+The dongle and radio setup commands keep their synchronous timing.
+
+This option requires two additional hooks for a custom transport.
+`bk3632_transport_start()` saves the initial ACK level and sends one packet.
+`bk3632_transport_acked()` checks for the transition without starting another
+transfer. Leave `BK3632_BT_ACK_MS` undefined for a synchronous transport.
+
+PQMK registers the radio before keyboard post-init and services it during
+housekeeping. Set `BATTERY_ENABLE = yes` and `BATTERY_DRIVER = bk3632` to
+use the module's gauge. For two fixed discovery names set `BK3632_NAMES`
+to a JSON file with `ble` and `classic` strings. The build computes their
+fingerprint. A name overridden in config.h uses the runtime fingerprint.
+
+Use `OU_USB`, `OU_BT` and `OU_2P4G` to select the host. `BT_PRF1` through `BT_PRF3`
+select a Bluetooth slot. To follow a physical switch, call `connection_set_host_noeeprom()`.
+Call `connection_pair(connection_get_host())` on a deliberate user action to pair the active wireless slot.
+The driver does not implement bond deletion.
+
+To set Bluetooth discovery names, define either or both names in `config.h`.
+Each string must contain 1 to 26 bytes. The module may impose a shorter
+limit. The Sink87G uses these settings.
+
+```c
+#define BK3632_NAME_BLE "Sink87G BLE"
+#define BK3632_NAME_CLASSIC "Sink87G Classic"
+#define BK3632_NAME_EECONFIG
+```
+
+With persistent EEPROM, `BK3632_NAME_EECONFIG` reserves the 32-bit
+keyboard eeconfig word by default. If another feature uses that word,
+set `BK3632_NAME_EECONFIG_OFFSET` to the byte offset of four unused
+bytes in the keyboard datablock (`EECONFIG_KB_DATA_SIZE`).
+The driver saves a fingerprint of the selectors, lengths and name
+bytes after the radio acknowledges all configured names. A matching
+fingerprint skips setup entirely. This records the last acknowledged
+configuration. The module has no known command to read back its names.
+Reset eeconfig if the radio is replaced or reset independently.
+
+Without a matching fingerprint, the first Bluetooth selection after boot
+wakes the radio, sends the configured names (BLE first), then selects
+the slot. The driver leaves 150 ms between commands without blocking
+scans. With both names configured this adds 450 ms on that occasion.
+
+The radio can store names across power cycles. The driver attempts each
+name at most once per boot, even if an acknowledgement is missing.
+Switching to USB or the dongle cancels the pending selection. The next
+Bluetooth selection resumes with any unsent name. USB and dongle-only
+sessions never send names.
+
+The driver waits for a valid status reply identifying the selected link before forwarding
+keystrokes. Typing during pairing or an ordinary disconnect is discarded. The basic wireless report
+carries modifiers and five ordinary keys. Consumer and system usages are available with
+`EXTRAKEY_ENABLE`. Wireless NKRO and mouse reports remain unimplemented.
+
+`bk3632_is_connected()` reports whether the selected wireless link is online.
+It reads the driver's cached state without sending a status request.
+
+`bk3632_battery_percent(&percent)` returns true for a valid ten-step battery
+reading from the selected link. It leaves the output untouched when unavailable.
+The [Sink87G](../../keyboards/royal_kludge/rk87/readme.md#sink87g-battery-and-standby)
+uses this with a custom battery driver. With `LOW_POWER_ENABLE`, the radio
+driver slows status polling in sleep and requests radio idle at stop by
+default. Define `BK3632_SKIP_IDLE_ON_DONGLE_STOP` on boards where the
+connected 2.4 GHz radio draws less current when left to idle on its own.
+USB handoff, Bluetooth and a searching dongle still use `CMD_IDLE`.
+
+On wake the driver reselects the link without pairing. If the dongle was online
+at stop, the driver checks immediately after selection and every 20 ms
+while waiting for reconnection. It queues up to 30 keyboard and extra
+reports behind two all-up reports for up to two seconds. Only a valid
+connected reply for the selected slot lets the queue drain. Pairing,
+a host change, a conflicting radio status or timeout discards the burst.
+Use `make test:bk3632` to run the transport-independent tests.
+
 ## Linker Wireless Module
 
 The Linker module, found in many tri-mode keyboards, does Bluetooth and 2.4 GHz over a UART. To use it, add this to `rules.mk`:

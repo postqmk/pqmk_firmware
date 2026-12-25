@@ -117,6 +117,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #ifdef DIP_SWITCH_ENABLE
 #    include "dip_switch.h"
 #endif
+#ifdef WIRELESS_DRIVER_BK3632
+#    include "bk3632.h"
+#endif
 #ifdef EEPROM_DRIVER
 #    include "eeprom_driver.h"
 #endif
@@ -365,6 +368,9 @@ __attribute__((weak)) void keyboard_post_init_modules(void) {}
  */
 
 void keyboard_post_init_quantum(void) {
+#ifdef WIRELESS_DRIVER_BK3632
+    bk3632_init(0);
+#endif
     keyboard_post_init_modules();
     keyboard_post_init_kb();
 }
@@ -447,6 +453,9 @@ __attribute__((weak)) void housekeeping_task_user(void) {}
 void housekeeping_task(void) {
 #ifdef EEPROM_DRIVER_TASK
     eeprom_driver_task();
+#endif
+#ifdef WIRELESS_DRIVER_BK3632
+    bk3632_task();
 #endif
     housekeeping_task_modules();
     housekeeping_task_kb();

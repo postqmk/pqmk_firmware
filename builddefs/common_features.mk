@@ -1038,13 +1038,32 @@ ifeq ($(strip $(CONNECTION_INDICATOR_ENABLE)),yes)
     endif
 endif
 
-VALID_WIRELESS_DRIVER_TYPES := linker
+VALID_WIRELESS_DRIVER_TYPES := linker bk3632
 ifneq ($(strip $(WIRELESS_DRIVER)),)
     ifeq ($(filter $(strip $(WIRELESS_DRIVER)),$(VALID_WIRELESS_DRIVER_TYPES)),)
         $(call CATASTROPHIC_ERROR,Invalid WIRELESS_DRIVER,WIRELESS_DRIVER="$(WIRELESS_DRIVER)" is not a valid wireless driver type)
     endif
     OPT_DEFS += -DWIRELESS_DRIVER_$(strip $(shell echo $(WIRELESS_DRIVER) | tr '[:lower:]' '[:upper:]'))
     CONNECTION_ENABLE := yes
+
+    ifeq ($(strip $(WIRELESS_DRIVER)), bk3632)
+        ifeq ($(strip $(BLUETOOTH_ENABLE)), yes)
+            $(call CATASTROPHIC_ERROR,Conflicting Bluetooth drivers,bk3632 already provides a Bluetooth host)
+        endif
+        COMMON_VPATH += $(DRIVER_PATH)/wireless/bk3632
+        SRC += $(DRIVER_PATH)/wireless/bk3632/bk3632.c
+        ifneq ($(strip $(BK3632_NAMES)),)
+            BK3632_HEADER := $(INTERMEDIATE_OUTPUT)/src/bk3632_names.h
+            $(BK3632_HEADER): $(DRIVER_PATH)/wireless/bk3632/generate_names.py $(BK3632_NAMES)
+	@mkdir -p $(@D)
+	@python3 $^ > $@.tmp && mv $@.tmp $@
+            OPT_DEFS += -DBK3632_GENERATED_NAMES
+            $(addprefix $(INTERMEDIATE_OUTPUT)/drivers/wireless/bk3632/bk3632.,o i bc): $(BK3632_HEADER)
+        endif
+        ifneq ($(strip $(BK3632_TRANSPORT)), custom)
+            SRC += $(DRIVER_PATH)/wireless/bk3632/bk3632_spi.c
+        endif
+    endif
 
     ifeq ($(strip $(WIRELESS_DRIVER)), linker)
         UART_DRIVER_REQUIRED = yes
@@ -1089,7 +1108,7 @@ ifeq ($(strip $(BATTERY_ENABLE)), yes)
     BATTERY_DRIVER_REQUIRED := yes
 endif
 
-VALID_BATTERY_DRIVER_TYPES := adc custom vendor
+VALID_BATTERY_DRIVER_TYPES := adc bk3632 custom vendor
 
 BATTERY_DRIVER ?= none
 ifeq ($(strip $(BATTERY_DRIVER_REQUIRED)), yes)
@@ -1105,6 +1124,11 @@ ifeq ($(strip $(BATTERY_DRIVER_REQUIRED)), yes)
         SRC += battery_$(strip $(BATTERY_DRIVER)).c
     endif
 
+    ifeq ($(strip $(BATTERY_DRIVER)), bk3632)
+        ifneq ($(strip $(WIRELESS_DRIVER)), bk3632)
+            $(error BATTERY_DRIVER=bk3632 requires WIRELESS_DRIVER=bk3632)
+        endif
+    endif
     # add extra deps
     ifeq ($(strip $(BATTERY_DRIVER)), adc)
         ANALOG_DRIVER_REQUIRED = yes

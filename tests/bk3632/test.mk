@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+WIRELESS_DRIVER = bk3632
+BK3632_TRANSPORT = custom
+EXTRAKEY_ENABLE = yes
+LOW_POWER_ENABLE = yes

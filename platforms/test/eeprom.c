@@ -45,7 +45,7 @@ uint16_t eeprom_read_word(const uint16_t *addr) {
 
 uint32_t eeprom_read_dword(const uint32_t *addr) {
     const uint8_t *p = (const uint8_t *)addr;
-    return eeprom_read_byte(p) | (eeprom_read_byte(p + 1) << 8) | (eeprom_read_byte(p + 2) << 16) | (eeprom_read_byte(p + 3) << 24);
+    return eeprom_read_byte(p) | (eeprom_read_byte(p + 1) << 8) | (eeprom_read_byte(p + 2) << 16) | ((uint32_t)eeprom_read_byte(p + 3) << 24);
 }
 
 void eeprom_read_block(void *buf, const void *addr, size_t len) {
