@@ -1252,3 +1252,11 @@ Keymap-level callback, invoked after current animation frame is rendered but bef
 Define `ENABLE_RGB_MATRIX_HELD_KEYS` to light the current matrix positions
 in the selected color until released, including keys held when the effect
 starts. It reads a row per pass and needs no hit history.
+
+### Precomputed radial effects
+
+Set `RGB_MATRIX_PRECOMPUTE_GEOMETRY = yes` in `rules.mk` for a fixed
+RGB layout generated from keyboard metadata. The out-in and spiral effects
+then use one byte of flash per LED per enabled effect. Custom centers
+and missing layout data use the ordinary runners. Leave this off if
+your firmware replaces or moves the generated LED coordinates.

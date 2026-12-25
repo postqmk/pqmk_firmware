@@ -1,5 +1,6 @@
 """Used by the make system to generate info_config.h from info.json.
 """
+from math import isqrt
 from pathlib import Path
 from dotty_dict import dotty
 
@@ -12,6 +13,24 @@ from qmk.keyboard import keyboard_completer, keyboard_folder
 from qmk.commands import dump_lines, parse_configurator_json
 from qmk.path import normpath, FileType
 from qmk.constants import GPL2_HEADER_C_LIKE, GENERATED_HEADER_C_LIKE
+
+
+def radial_phases(layout):
+    """Match the default RGB Matrix center and lib8tion sqrt16 and atan2_8."""
+    rings, spiral = [], []
+    for led in layout:
+        x = int(led.get('x', 0)) - 112
+        y = int(led.get('y', 0)) - 32
+        distance = isqrt((x * x + y * y) & 0xFFFF)
+        if y == 0:
+            angle = 0 if x >= 0 else 128
+        elif x >= 0:
+            angle = 32 - int(32 * (x - abs(y)) / (x + abs(y)))
+        else:
+            angle = 96 - int(32 * (x + abs(y)) / (abs(y) - x))
+        rings.append((3 * distance // 2) & 255)
+        spiral.append((distance - (-angle if y < 0 else angle)) & 255)
+    return rings, spiral
 
 
 def generate_flag(define, value=None):
@@ -222,6 +241,13 @@ def generate_config_h(cli):
 
     if 'rgb_matrix' in kb_info_json:
         generate_led_animations_config('rgb_matrix', kb_info_json['rgb_matrix'], config_h_lines, 'ENABLE_RGB_MATRIX_', 'RGB_MATRIX_')
+        layout = kb_info_json['rgb_matrix'].get('layout')
+        if layout and not cli.args.filename:
+            rings, spiral = radial_phases(layout)
+            config_h_lines.append('#ifdef RGB_MATRIX_PRECOMPUTE_GEOMETRY')
+            config_h_lines.append('#    define RGB_MATRIX_RING_PHASES {' + ', '.join(map(str, rings)) + '}')
+            config_h_lines.append('#    define RGB_MATRIX_SPIRAL_PHASES {' + ', '.join(map(str, spiral)) + '}')
+            config_h_lines.append('#endif')
 
     if 'rgblight' in kb_info_json:
         generate_led_animations_config('rgblight', kb_info_json['rgblight'], config_h_lines, 'RGBLIGHT_EFFECT_', 'RGBLIGHT_MODE_')
