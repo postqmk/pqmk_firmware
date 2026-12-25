@@ -267,6 +267,10 @@ ifneq ($(strip $(EEPROM_DRIVER)),none)
           OPT_DEFS += -DEEPROM_DRIVER -DEEPROM_TRANSIENT
           SRC += eeprom_driver.c eeprom_transient.c
         endif
+      else ifeq ($(MCU),SH68F90)
+        OPT_DEFS += -DEEPROM_DRIVER -DEEPROM_SH68F90 -DEEPROM_DRIVER_TASK
+        SRC += eeprom_driver.c
+        PLATFORM_SRC += $(PLATFORM_COMMON_DIR)/sh68f90/eeprom_sh68f90.c
       else ifeq ($(PLATFORM),TEST)
         # Test harness "EEPROM"
         OPT_DEFS += -DEEPROM_TEST_HARNESS

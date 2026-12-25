@@ -31,9 +31,9 @@ void     eeprom_update_block(const void *__src, void *__dst, size_t __n);
         eeprom_update_block(&tmp, __p, sizeof(uint64_t)); \
     } while (0)
 
-#if defined(EEPROM_CUSTOM)
+#if defined(EEPROM_CUSTOM) || defined(EEPROM_SH68F90)
 #    ifndef EEPROM_SIZE
-#        error EEPROM_SIZE has not been defined for custom driver.
+#        error EEPROM_SIZE must be defined for this EEPROM driver.
 #    endif
 #    define TOTAL_EEPROM_BYTE_COUNT (EEPROM_SIZE)
 #elif defined(EEPROM_WEAR_LEVELING)

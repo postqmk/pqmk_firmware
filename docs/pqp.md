@@ -227,7 +227,7 @@ Serve ordinary reads of that range from the baseline. Defer journal flushes
 and preserve unrelated changes. Revoke the loan before a conflicting write.
 Abort restores just the borrowed bytes. Commit must either publish the full
 record durably or restore the old range and report failure. All calls run
-in the foreground.
+in the foreground. The SH68F90 driver demonstrates this contract.
 
 Map staging starts at the layout byte, immediately after the PQP marker.
 After consent, moving the layout byte from the end of the map to its front

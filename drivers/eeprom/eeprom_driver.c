@@ -50,8 +50,8 @@ void eeprom_write_dword(uint32_t *addr, uint32_t value) {
 }
 
 void eeprom_update_block(const void *buf, void *addr, size_t len) {
-#ifdef EEPROM_TRANSIENT
-    // Avoid a variable-length stack buffer.
+#if defined(EEPROM_TRANSIENT) || defined(QMK_MCU_SH68F90)
+    // Avoid a variable-length stack buffer. The SH68F90 driver compares in RAM.
     eeprom_write_block(buf, addr, len);
 #else
     uint8_t read_buf[len];
