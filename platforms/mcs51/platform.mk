@@ -32,6 +32,10 @@ MCC51_INLINE_FUNCTIONS ?= supported_level activity_elapsed last_input_activity_e
 MCC51_LDFLAGS += $(addprefix --inline-function ,$(MCC51_INLINE_FUNCTIONS))
 ifeq ($(MCU),SH68F90)
     PROTOCOL = SH68F90
+    ifeq ($(SH68F90_PWM_MATRIX),yes)
+        OPT_DEFS += -DSH68F90_PWM_MATRIX
+        PLATFORM_SRC += $(PLATFORM_COMMON_DIR)/sh68f90/pwm_matrix.c
+    endif
     # SDCC can address the stack directly on this target.
     # Standard paged MOVX initialization would write the P3 GPIO latch at 0xa0.
     SDCC_PLATFORM_FLAGS += --no-xinit-opt --fomit-frame-pointer

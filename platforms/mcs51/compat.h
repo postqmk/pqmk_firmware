@@ -11,6 +11,10 @@
 #endif
 
 #ifdef __SDCC
+// SDCC emits vectors in the translation unit containing main().
+#    ifdef SH68F90_PWM_MATRIX
+void sh68f90_pwm_irq(void) __interrupt(8);
+#    endif
 // Keep weak declarations visible until all translation units are available.
 #    define __attribute__(args) PQMK_ATTRIBUTE args
 #    define PQMK_ATTRIBUTE(attr) PQMK_ATTR_##attr
