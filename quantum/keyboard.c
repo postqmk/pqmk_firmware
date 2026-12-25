@@ -17,6 +17,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <stdint.h>
 #include "keyboard.h"
+#ifdef DYNAMIC_MACRO_ASYNC
+#    include "process_dynamic_macro.h"
+#endif
 #ifdef PQP_ENABLE
 #    include "pqp/pqp.h"
 #endif
@@ -444,6 +447,9 @@ __attribute__((weak)) void housekeeping_task_user(void) {}
 void housekeeping_task(void) {
     housekeeping_task_modules();
     housekeeping_task_kb();
+#ifdef DYNAMIC_MACRO_ASYNC
+    dynamic_macro_task();
+#endif
     housekeeping_task_user();
 }
 

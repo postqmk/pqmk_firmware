@@ -68,3 +68,14 @@ Note, that direction indicates which macro it is, with `1` being Macro 1, `-1` b
 * `dynamic_macro_record_end_user(int8_t direction)` - Triggered when the macro recording is stopped. 
 
 Additionally, you can call `dynamic_macro_led_blink()` to flash the backlights if that feature is enabled. 
+
+## Nonblocking playback
+
+With `DYNAMIC_MACRO_ENABLE = yes`, set `DYNAMIC_MACRO_ASYNC = yes` in
+`rules.mk` to queue playback until all physical keys are released
+and the default layer is active alone. By default the recorder accepts
+basic keys and modifiers on that layer. Housekeeping sends one event at a time. Set
+`DYNAMIC_MACRO_DELAY` in `config.h` for the minimum spacing in milliseconds
+(default 12). A new press cancels playback. A connection handover also
+stops recording. Nested playback, custom playback and restoring the
+recorded layer state are incompatible with this option.

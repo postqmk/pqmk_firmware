@@ -67,3 +67,10 @@ bool dynamic_macro_record_end_user(int8_t direction);
 bool dynamic_macro_valid_key_kb(uint16_t keycode, keyrecord_t *record);
 bool dynamic_macro_valid_key_user(uint16_t keycode, keyrecord_t *record);
 void dynamic_macro_stop_recording(void);
+#ifdef DYNAMIC_MACRO_ASYNC
+#    if defined(DYNAMIC_MACRO_CUSTOM_PLAYBACK) || defined(DYNAMIC_MACRO_KEEP_ORIGINAL_LAYER_STATE)
+#        error "Asynchronous macros play on the active layers and own the playback handler"
+#    endif
+void dynamic_macro_task(void);
+void dynamic_macro_cancel(void);
+#endif

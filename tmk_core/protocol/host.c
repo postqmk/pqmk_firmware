@@ -17,6 +17,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <stdint.h>
 #include "keyboard.h"
+#ifdef DYNAMIC_MACRO_ASYNC
+#    include "process_dynamic_macro.h"
+#endif
 #include "keycode.h"
 #include "action.h"
 #include "host.h"
@@ -74,6 +77,10 @@ static void host_update_active_driver(connection_host_t current, connection_host
     if (old_driver && old_driver->disconnect) {
         old_driver->disconnect();
     }
+#    ifdef DYNAMIC_MACRO_ASYNC
+    dynamic_macro_cancel();
+    dynamic_macro_stop_recording();
+#    endif
     host_disconnect_active_driver_user(current);
     host_disconnect_active_driver_kb(current);
 

@@ -63,6 +63,13 @@ bool matrix_can_read(void);
 bool matrix_is_on(uint8_t row, uint8_t col);
 /* matrix state on row */
 matrix_row_t matrix_get_row(uint8_t row);
+
+static inline bool matrix_any_key_pressed(void) {
+    for (uint8_t row = 0; row < MATRIX_ROWS; ++row) {
+        if (matrix_get_row(row)) return true;
+    }
+    return false;
+}
 /* print matrix for debug */
 void matrix_print(void);
 /* delay between changing matrix pin state and reading values */

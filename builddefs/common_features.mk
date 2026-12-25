@@ -53,6 +53,13 @@ ifeq ($(strip $(SCAN_TIME_ENABLE)), yes)
     OPT_DEFS += -DSCAN_TIME_ENABLE
 endif
 
+ifeq ($(strip $(DYNAMIC_MACRO_ASYNC)),yes)
+    ifneq ($(strip $(DYNAMIC_MACRO_ENABLE)),yes)
+        $(error DYNAMIC_MACRO_ASYNC requires DYNAMIC_MACRO_ENABLE)
+    endif
+    OPT_DEFS += -DDYNAMIC_MACRO_ASYNC -DDYNAMIC_MACRO_NO_NESTING
+endif
+
 AUDIO_ENABLE ?= no
 ifeq ($(strip $(AUDIO_ENABLE)), yes)
     ifeq ($(PLATFORM),CHIBIOS)

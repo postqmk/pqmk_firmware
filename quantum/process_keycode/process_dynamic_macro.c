@@ -79,7 +79,12 @@ __attribute__((weak)) bool dynamic_macro_valid_key_kb(uint16_t keycode, keyrecor
 }
 
 __attribute__((weak)) bool dynamic_macro_valid_key_user(uint16_t keycode, keyrecord_t *record) {
+#ifdef DYNAMIC_MACRO_ASYNC
+    // Cancellation must not strand layer actions or management chords.
+    return !layer_state && (IS_BASIC_KEYCODE(keycode) || IS_MODIFIER_KEYCODE(keycode));
+#else
     return true;
+#endif
 }
 
 /* Convenience macros used for retrieving the debug info. All of them
@@ -118,7 +123,63 @@ void dynamic_macro_record_start(dynamic_macro_event_t **macro_pointer, dynamic_m
     *macro_pointer = macro_buffer;
 }
 
-#ifndef DYNAMIC_MACRO_CUSTOM_PLAYBACK
+#ifdef DYNAMIC_MACRO_ASYNC
+#    include "matrix.h"
+#    include "timer.h"
+#    ifndef DYNAMIC_MACRO_DELAY
+#        define DYNAMIC_MACRO_DELAY 12
+#    endif
+// Keep the recorder's buffer live. Dispatch outside process_record so
+// targets using static frames never reenter it from a playback key.
+static dynamic_macro_event_t *play_next, *play_end;
+static int8_t                 play_direction;
+#    if DYNAMIC_MACRO_DELAY > 0
+static uint16_t               play_time;
+#    endif
+static bool                   playing;
+
+void dynamic_macro_play(dynamic_macro_event_t *start, dynamic_macro_event_t *end, int8_t direction) {
+    if (play_next || start == end) return;
+    play_next      = start;
+    play_end       = end;
+    play_direction = direction;
+}
+
+void dynamic_macro_cancel(void) {
+    play_next = NULL;
+    if (playing) clear_keyboard();
+    playing = false;
+}
+
+void dynamic_macro_task(void) {
+    if (!play_next) return;
+    if (!playing) {
+        // Wait for the initiating Fn chord to be fully released.
+        if (layer_state || matrix_any_key_pressed()) return;
+        playing = true;
+    }
+#    if DYNAMIC_MACRO_DELAY > 0
+    else if (timer_elapsed(play_time) < DYNAMIC_MACRO_DELAY) {
+        return;
+    }
+#    endif
+#    ifdef DYNAMIC_MACRO_COMPACT
+    keyrecord_t event = dynamic_macro_unpack(*play_next);
+#    else
+    keyrecord_t event = *play_next;
+    event.event.time  = timer_read();
+#    endif
+#    if DYNAMIC_MACRO_DELAY > 0
+    play_time = event.event.time;
+#    endif
+    play_next += play_direction;
+    process_record(&event);
+    if (playing && play_next == play_end) {
+        dynamic_macro_cancel();
+        dynamic_macro_play_kb(play_direction);
+    }
+}
+#elif !defined(DYNAMIC_MACRO_CUSTOM_PLAYBACK)
 /**
  * Play the dynamic macro.
  *
