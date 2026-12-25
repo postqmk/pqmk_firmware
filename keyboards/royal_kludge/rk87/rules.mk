@@ -3,6 +3,10 @@ CUSTOM_MATRIX = lite
 SRC += matrix_lite.c
 BK3632_NAMES = $(KEYBOARD_PATH_1)/radio_names.json
 
+# How often each part of the code runs, counted in a simulator. Build with
+# MCC51_PROFILE= to leave it out.
+MCC51_PROFILE ?= $(KEYBOARD_PATH_1)/mcc51.profile
+
 RK87_TABLES := $(INTERMEDIATE_OUTPUT)/src/rk87_tables.h
 $(RK87_TABLES): $(KEYBOARD_PATH_2)/generate_tables.py $(KEYBOARD_PATH_2)/info.json
 	@mkdir -p $(@D)
