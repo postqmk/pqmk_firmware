@@ -32,7 +32,13 @@ typedef enum {
     CONNECTION_LINK_CONNECTED,
 } connection_link_state_t;
 
-typedef struct {
+// Qualify the table type so every pointer uses the same address space.
+// Platforms with mutable host drivers leave the qualifier empty.
+#ifndef HOST_DRIVER_STORAGE
+#    define HOST_DRIVER_STORAGE
+#endif
+
+typedef HOST_DRIVER_STORAGE struct {
     uint8_t (*keyboard_leds)(void);
 #ifdef NKRO_BOOT_COMPAT_ENABLE
     void (*send_keyboard_nkro)(report_keyboard_nkro_t *);
