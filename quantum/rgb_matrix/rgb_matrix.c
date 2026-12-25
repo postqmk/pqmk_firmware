@@ -17,6 +17,9 @@
  */
 
 #include "rgb_matrix.h"
+#ifdef RGB_MATRIX_SLOT_ENABLE
+#    include "rgb_record.h"
+#endif
 #include "progmem.h"
 #include "eeconfig.h"
 #include "keyboard.h"
@@ -486,6 +489,9 @@ static bool host_connected(void) {
 #endif
 
 void rgb_matrix_task(void) {
+#ifdef RGB_MATRIX_SLOT_ENABLE
+    rgb_record_task();
+#endif
     rgb_task_timers();
 
     uint8_t effect = rgb_current_effect;
@@ -597,6 +603,9 @@ __attribute__((weak)) bool rgb_matrix_indicators_advanced_user(uint8_t led_min, 
 
 void rgb_matrix_init(void) {
     rgb_matrix_driver.init();
+#ifdef RGB_MATRIX_SLOT_ENABLE
+    rgb_record_init();
+#endif
 #ifdef SUPERLUMI_ENABLE
     superlumi_init();
 #elif defined(CONFIRMATION_ENABLE)

@@ -3,6 +3,9 @@
 #include <stdbool.h>
 #include "debug.h"
 #include "eeconfig.h"
+#ifdef RGB_MATRIX_SLOT_ENABLE
+#    include "rgb_record.h"
+#endif
 #include "action_layer.h"
 #include "action_util.h"
 #include "nvm_eeconfig.h"
@@ -141,6 +144,9 @@ void eeconfig_init_quantum(void) {
 
 #if (EECONFIG_KB_DATA_SIZE) > 0
     eeconfig_init_kb_datablock();
+#    ifdef RGB_MATRIX_SLOT_ENABLE
+    rgb_record_init();
+#    endif
 #endif // (EECONFIG_KB_DATA_SIZE) > 0
 
 #if (EECONFIG_USER_DATA_SIZE) > 0

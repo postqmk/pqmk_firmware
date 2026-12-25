@@ -150,6 +150,46 @@ By default, firmware can change the LED mapping, positions and flags at runtime.
 |`QK_RGB_MATRIX_SPEED_DOWN`     |`RM_SPDD`|Decrease the animation speed       |
 |`QK_RGB_MATRIX_FLAG_NEXT`      |`RM_FLGN`|Cycle through flags                |
 |`QK_RGB_MATRIX_FLAG_PREVIOUS`  |`RM_FLGP`|Cycle through flags in reverse     |
+|`QK_RGB_MATRIX_SLOT_1`         |`RM_SLT1`|Show custom lighting slot 1        |
+|`QK_RGB_MATRIX_SLOT_2`         |`RM_SLT2`|Show custom lighting slot 2        |
+|`QK_RGB_MATRIX_SLOT_3`         |`RM_SLT3`|Show custom lighting slot 3        |
+|`QK_RGB_MATRIX_SLOT_EDIT`      |`RM_EDIT`|Edit or save the selected slot     |
+|`QK_RGB_MATRIX_SLOT_CLEAR`     |`RM_CLR` |Clear the slot while editing       |
+
+### Per-key lighting slots {#per-key-slots}
+
+Enable `RGB_MATRIX_SLOT_ENABLE = yes` in `rules.mk` alongside RGB Matrix.
+This adds one effect, `RGB_MATRIX_PER_KEY_SLOT`, with three saved patterns.
+Reserve space in the keyboard datablock in `config.h`. For example, an 87-LED
+keyboard with no other keyboard data needs `#define EECONFIG_KB_DATA_SIZE 262`
+(one selector byte and three bytes per LED). Check the remaining
+space for dynamic keymaps and macros before changing the layout.
+
+Map the slot keys to Fn+1/2/3, `RM_EDIT` to Fn+Print Screen and `RM_CLR`
+to Fn+R. Select a slot with lighting on and brightness above zero.
+Press `RM_EDIT` to edit the existing pattern. To start from scratch,
+press `RM_CLR` while editing. This clears only the working pattern and
+leaves the editor open. Outside the editor `RM_CLR` has no effect.
+
+Tap keys to cycle red, green, blue, yellow, purple, cyan, white and off.
+Tap a momentary layer key on its own to paint it. The editor takes
+physical key presses before combos and tap dances.
+Slot controls, next/previous effect and momentary layers remain available.
+
+Press `RM_EDIT` again to save and resume typing. Selecting another slot,
+leaving the effect, disabling RGB or setting brightness to zero also saves
+the edit. Resetting the keyboard configuration discards the edit. The
+effect follows the matrix brightness and uses the primary LED of each key.
+
+Boards that already use the keyboard datablock can set
+`RGB_MATRIX_SLOT_INDEX_OFFSET` and `RGB_MATRIX_SLOT_DATA_OFFSET` to reserve
+the selector and the three consecutive patterns at specific byte offsets.
+They default to 0 and the next byte. Boards with existing 16-bit hue and
+saturation presets can define `RGB_MATRIX_SLOT_HS` and reserve two bytes per
+matrix position per slot. Set factory patterns in `eeconfig_init_kb_datablock()` after
+initializing the datablock. For status lamps, include `rgb_record.h`, check
+`rgb_record_is_editing()` and restore the lamps in
+`rgb_record_edit_finished_kb()`. See the R87 Pro Tri-Mode for an example.
 
 ## RGB Matrix Effects {#rgb-matrix-effects}
 

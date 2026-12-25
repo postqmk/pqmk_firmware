@@ -79,6 +79,9 @@ static bool process_pqp_macro(uint16_t code, keyrecord_t *record) {
 #if defined(RGB_MATRIX_ENABLE)
 #    include "process_rgb_matrix.h"
 #endif
+#ifdef RGB_MATRIX_SLOT_ENABLE
+#    include "rgb_record.h"
+#endif
 
 #if defined(RGBLIGHT_ENABLE) || (defined(RGB_MATRIX_ENABLE) && !defined(RGB_MATRIX_DISABLE_SHARED_KEYCODES))
 #    include "process_underglow.h"
@@ -286,6 +289,9 @@ bool pre_process_record_quantum(keyrecord_t *record) {
     if (record->event.pressed) dynamic_macro_cancel();
 #endif
     return pre_process_record_modules(get_record_keycode(record, true), record) && pre_process_record_kb(get_record_keycode(record, true), record) &&
+#ifdef RGB_MATRIX_SLOT_ENABLE
+           rgb_record_pre_process(get_record_keycode(record, true), record) &&
+#endif
 #ifdef COMBO_ENABLE
            process_combo(get_record_keycode(record, true), record) &&
 #endif
@@ -429,6 +435,9 @@ bool process_record_quantum(keyrecord_t *record) {
             process_underglow(keycode, record) &&
 #endif
 #if defined(RGB_MATRIX_ENABLE)
+#    ifdef RGB_MATRIX_SLOT_ENABLE
+            rgb_record_process(keycode, record) &&
+#    endif
             process_rgb_matrix(keycode, record) &&
 #endif
 #ifdef JOYSTICK_ENABLE

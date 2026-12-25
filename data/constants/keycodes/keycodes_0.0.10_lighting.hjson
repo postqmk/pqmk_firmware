@@ -1,0 +1,44 @@
+{
+    "keycodes": {
+        "0x784F": {
+            "group": "rgb_matrix",
+            "key": "QK_RGB_MATRIX_SLOT_1",
+            "label": "RGB Matrix Slot 1",
+            "aliases": [
+                "RM_SLT1"
+            ]
+        },
+        "0x7850": {
+            "group": "rgb_matrix",
+            "key": "QK_RGB_MATRIX_SLOT_2",
+            "label": "RGB Matrix Slot 2",
+            "aliases": [
+                "RM_SLT2"
+            ]
+        },
+        "0x7851": {
+            "group": "rgb_matrix",
+            "key": "QK_RGB_MATRIX_SLOT_3",
+            "label": "RGB Matrix Slot 3",
+            "aliases": [
+                "RM_SLT3"
+            ]
+        },
+        "0x7852": {
+            "group": "rgb_matrix",
+            "key": "QK_RGB_MATRIX_SLOT_EDIT",
+            "label": "RGB Matrix Edit or Save Slot",
+            "aliases": [
+                "RM_EDIT"
+            ]
+        },
+        "0x7853": {
+            "group": "rgb_matrix",
+            "key": "QK_RGB_MATRIX_SLOT_CLEAR",
+            "label": "RGB Matrix Clear Slot While Editing",
+            "aliases": [
+                "RM_CLR"
+            ]
+        }
+    }
+}

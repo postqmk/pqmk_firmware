@@ -516,6 +516,10 @@ ifeq ($(strip $(RGB_MATRIX_ENABLE)), yes)
         $(call CATASTROPHIC_ERROR,Invalid RGB_MATRIX_DRIVER,RGB_MATRIX_DRIVER="$(RGB_MATRIX_DRIVER)" is not a valid matrix type)
     endif
     OPT_DEFS += -DRGB_MATRIX_ENABLE
+    ifeq ($(strip $(RGB_MATRIX_SLOT_ENABLE)),yes)
+        OPT_DEFS += -DRGB_MATRIX_SLOT_ENABLE
+        SRC += $(QUANTUM_DIR)/rgb_matrix/rgb_record.c
+    endif
     ifeq ($(strip $(RGB_MATRIX_PRECOMPUTE_GEOMETRY)),yes)
         OPT_DEFS += -DRGB_MATRIX_PRECOMPUTE_GEOMETRY
     endif
