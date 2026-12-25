@@ -15,7 +15,6 @@
  */
 #include <math.h>
 #include <string.h>
-#include <stdlib.h>
 #include "progmem.h"
 #include "sync_timer.h"
 #include "rgblight.h"
@@ -1363,6 +1362,16 @@ typedef struct PACKED {
 
 static TwinkleState led_twinkle_state[RGBLIGHT_LED_COUNT];
 
+// Keep the original 255 equally likely outcomes for the trigger and hue.
+// Scaling 256 values down to 255 would give zero twice the weight.
+static uint8_t twinkle_random(void) {
+    uint8_t value;
+    do {
+        value = random8();
+    } while (value == UINT8_MAX);
+    return value;
+}
+
 void rgblight_effect_twinkle(animation_status_t *anim) {
     const bool random_color = anim->delta / 3;
     const bool restart      = anim->pos == 0;
@@ -1398,11 +1407,12 @@ void rgblight_effect_twinkle(animation_status_t *anim) {
             t->life--;
             uint8_t unscaled = frac(breathe_calc(frac(t->life, t->max_life)) - bottom, top - bottom);
             c->v             = scale(rgblight_config.val, unscaled);
-        } else if ((rand() % 0xFF) < trigger) {
+        } else if (twinkle_random() < trigger) {
             // This LED is off, but was randomly selected to start brightening
             if (random_color) {
-                c->h = rand() % 0xFF;
-                c->s = (rand() % (rgblight_config.sat / 2)) + (rgblight_config.sat / 2);
+                const uint8_t half_sat = rgblight_config.sat / 2;
+                c->h                   = twinkle_random();
+                c->s                   = half_sat + random8_max(half_sat);
             }
             c->v        = 0;
             t->max_life = MAX(20, MIN(RGBLIGHT_EFFECT_TWINKLE_LIFE, rgblight_config.val));

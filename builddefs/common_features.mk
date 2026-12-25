@@ -368,6 +368,7 @@ ifeq ($(strip $(RGBLIGHT_ENABLE)), yes)
         SRC += $(QUANTUM_DIR)/color.c
         SRC += $(QUANTUM_DIR)/rgblight/rgblight.c
         SRC += $(QUANTUM_DIR)/rgblight/rgblight_drivers.c
+        LIB8TION_ENABLE := yes
         CIE1931_CURVE := yes
     endif
 
