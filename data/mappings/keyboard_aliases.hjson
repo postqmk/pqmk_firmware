@@ -686,6 +686,9 @@
     "ropro": {
         "target": "kingly_keys/ropro"
     },
+    "royal_kludge/rk87_tri_mode": {
+        "target": "royal_kludge/rk87/tri_mode"
+    },
     "satan": {
         "target": "gh60/satan"
     },

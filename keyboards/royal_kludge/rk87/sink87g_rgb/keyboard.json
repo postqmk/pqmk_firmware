@@ -1,0 +1,5 @@
+{
+    "keyboard_name": "Sink87G RGB",
+    "eeprom": {"driver": "vendor"},
+    "usb": {"pid": "0x01FF"}
+}

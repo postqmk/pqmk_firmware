@@ -1,0 +1,5 @@
+{
+    "keyboard_name": "RK87 Tri-Mode",
+    "eeprom": {"driver": "vendor"},
+    "usb": {"pid": "0x00C3"}
+}
