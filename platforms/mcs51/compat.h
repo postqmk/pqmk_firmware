@@ -27,3 +27,8 @@
 #        define get_millisecond_timer timer_read32
 #    endif
 #endif
+
+// A per-pass snapshot in XRAM costs most of the timer reads it saves.
+#if defined(SCAN_TIME_ENABLE) && defined(__MCC51__) && !defined(SCAN_TIME_STORAGE)
+#    define SCAN_TIME_STORAGE __data
+#endif

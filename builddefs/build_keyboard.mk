@@ -574,12 +574,24 @@ $(foreach O,$(OBJ),$(eval $(call GEN_FILES,$(patsubst %.a,%.o,$(O)))))
 # Evaluate PQP limits with exactly the target's headers and defines, without running target code.
 ifeq ($(strip $(PQP_ENABLE)),yes)
 PQP_META := $(INTERMEDIATE_OUTPUT)/src/pqp_meta
+ifeq ($(MCS51_CC),mcc51)
+# Keep mcc51's type widths and layout. Only the constant metadata arrays
+# need an ELF container for section extraction. Never link it into the HEX.
+$(INTERMEDIATE_OUTPUT)/src/pqp_generated.h: private OBJCOPY = llvm-objcopy
+$(INTERMEDIATE_OUTPUT)/quantum/pqp/pqp.bc: $(INTERMEDIATE_OUTPUT)/src/pqp_generated.h
+else
 $(INTERMEDIATE_OUTPUT)/quantum/pqp/pqp.o: $(INTERMEDIATE_OUTPUT)/src/pqp_generated.h
+endif
 # Command-line feature overrides change the directory even if no input file
 # changed. The generator preserves the header timestamp for identical bytes.
 .PHONY: pqp-force-metadata
 $(INTERMEDIATE_OUTPUT)/src/pqp_generated.h: generated-files pqp-force-metadata
+ifeq ($(MCS51_CC),mcc51)
+	@$(CC) -c $(MCC51_CFLAGS) $(MCC51_CPP) quantum/pqp/metadata.c -o $(PQP_META).bc
+	@$(or $(LLVM_LLC),llc) -filetype=obj $(PQP_META).bc -o $(PQP_META).o
+else
 	@$(CC) $($(INTERMEDIATE_OUTPUT)_CFLAGS) -fno-lto -c quantum/pqp/metadata.c -o $(PQP_META).o
+endif
 	@$(OBJCOPY) -j .pqpmeta -O binary $(PQP_META).o $(PQP_META).bin
 	@$(OBJCOPY) -j .pqpeffects -O binary $(PQP_META).o $(PQP_META).effects
 	@$(OBJCOPY) -j .pqpleds -O binary $(PQP_META).o $(PQP_META).leds
