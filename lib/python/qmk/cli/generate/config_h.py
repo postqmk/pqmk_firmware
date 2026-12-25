@@ -17,7 +17,7 @@ from qmk.constants import GPL2_HEADER_C_LIKE, GENERATED_HEADER_C_LIKE
 
 def radial_phases(layout):
     """Match the default RGB Matrix center and lib8tion sqrt16 and atan2_8."""
-    rings, spiral = [], []
+    rings, spiral, pinwheel = [], [], []
     for led in layout:
         x = int(led.get('x', 0)) - 112
         y = int(led.get('y', 0)) - 32
@@ -29,8 +29,10 @@ def radial_phases(layout):
         else:
             angle = 96 - int(32 * (x + abs(y)) / (abs(y) - x))
         rings.append((3 * distance // 2) & 255)
-        spiral.append((distance - (-angle if y < 0 else angle)) & 255)
-    return rings, spiral
+        angle = -angle if y < 0 else angle
+        spiral.append((distance - angle) & 255)
+        pinwheel.append(angle & 255)
+    return rings, spiral, pinwheel
 
 
 def generate_flag(define, value=None):
@@ -243,10 +245,11 @@ def generate_config_h(cli):
         generate_led_animations_config('rgb_matrix', kb_info_json['rgb_matrix'], config_h_lines, 'ENABLE_RGB_MATRIX_', 'RGB_MATRIX_')
         layout = kb_info_json['rgb_matrix'].get('layout')
         if layout and not cli.args.filename:
-            rings, spiral = radial_phases(layout)
+            rings, spiral, pinwheel = radial_phases(layout)
             config_h_lines.append('#ifdef RGB_MATRIX_PRECOMPUTE_GEOMETRY')
             config_h_lines.append('#    define RGB_MATRIX_RING_PHASES {' + ', '.join(map(str, rings)) + '}')
             config_h_lines.append('#    define RGB_MATRIX_SPIRAL_PHASES {' + ', '.join(map(str, spiral)) + '}')
+            config_h_lines.append('#    define RGB_MATRIX_PINWHEEL_PHASES {' + ', '.join(map(str, pinwheel)) + '}')
             config_h_lines.append('#endif')
 
     if 'rgblight' in kb_info_json:

@@ -1331,7 +1331,9 @@ starts. It reads a row per pass and needs no hit history.
 ### Precomputed radial effects
 
 Set `RGB_MATRIX_PRECOMPUTE_GEOMETRY = yes` in `rules.mk` for a fixed
-RGB layout generated from keyboard metadata. The out-in and spiral effects
-then use one byte of flash per LED per enabled effect. Custom centers
-and missing layout data use the ordinary runners. Leave this off if
+RGB layout generated from keyboard metadata. The out-in, spiral and
+pinwheel families each use one byte of flash per LED. Cycle and band
+effects in the same family share a table. Only enabled families use
+space. Custom centers and missing layout data use the ordinary runners.
+Leave this off if
 your firmware replaces or moves the generated LED coordinates.

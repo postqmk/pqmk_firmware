@@ -4,7 +4,7 @@ RGB_MATRIX_EFFECT(CYCLE_SPIRAL)
 
 #        ifdef RGB_MATRIX_USE_RADIAL_TABLES
 bool CYCLE_SPIRAL(effect_params_t* params) {
-    return effect_runner_radial(params, true);
+    return effect_runner_radial(params, RADIAL_SPIRAL);
 }
 #        else
 static hsv_t CYCLE_SPIRAL_math(hsv_t hsv, int16_t dx, int16_t dy, uint8_t dist, uint8_t time) {
