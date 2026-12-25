@@ -24,6 +24,14 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #    include "midi.h"
 #endif
 
+// User-visible radio state is independent of host auto-selection.
+typedef enum {
+    CONNECTION_LINK_UNKNOWN,
+    CONNECTION_LINK_SEARCHING,
+    CONNECTION_LINK_PAIRING,
+    CONNECTION_LINK_CONNECTED,
+} connection_link_state_t;
+
 typedef struct {
     uint8_t (*keyboard_leds)(void);
 #ifdef NKRO_BOOT_COMPAT_ENABLE
@@ -61,6 +69,12 @@ typedef struct {
     bool (*busy)(void);
     /* Optional. Called on the active host when the keyboard's low power level (a low_power_level_t) changes. */
     void (*low_power)(uint8_t level);
+#ifdef CONNECTION_ENABLE
+    /* Start pairing on the active slot. Separate from deleting a bond. */
+    void (*pair)(void);
+    // Optional cached status. Must not start a transfer.
+    connection_link_state_t (*link_state)(void);
+#endif
 } host_driver_t;
 
 void send_joystick(report_joystick_t *report);

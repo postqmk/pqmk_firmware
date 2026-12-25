@@ -73,6 +73,12 @@ bool linker_is_pairing(void) {
     return linker_is_active() && (pairing || *md_getp_state() == MD_STATE_PAIRING);
 }
 
+static connection_link_state_t linker_link_state(void) {
+    if (!linker_is_active()) return CONNECTION_LINK_UNKNOWN;
+    if (linker_is_pairing()) return CONNECTION_LINK_PAIRING;
+    return *md_getp_state() == MD_STATE_CONNECTED ? CONNECTION_LINK_CONNECTED : CONNECTION_LINK_SEARCHING;
+}
+
 static bool linker_ready_to_send(void) {
     if (*md_getp_state() == MD_STATE_PAIRING) {
         return false;
@@ -316,6 +322,7 @@ static host_driver_t bt_driver = {
     .get_profile   = bt_get_profile,
     .set_profile   = bt_set_profile,
     .unpair        = bt_unpair,
+    .link_state    = linker_link_state,
     .busy          = linker_busy,
 };
 
@@ -337,6 +344,7 @@ static host_driver_t p2g4_driver = {
     .connect       = p2g4_connect,
     .disconnect    = linker_disconnect,
     .unpair        = p2g4_unpair,
+    .link_state    = linker_link_state,
     .busy          = linker_busy,
 };
 

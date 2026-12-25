@@ -199,3 +199,22 @@ These select between the [connection hosts](#connection-hosts) a keyboard provid
 | `QK_BLUETOOTH_PROFILE3`     | `BT_PRF3` | Swap to Bluetooth profile #3                                                                  |
 | `QK_BLUETOOTH_PROFILE4`     | `BT_PRF4` | Swap to Bluetooth profile #4                                                                  |
 | `QK_BLUETOOTH_PROFILE5`     | `BT_PRF5` | Swap to Bluetooth profile #5                                                                  |
+
+### Connection feedback
+
+`connection_get_link_state()` returns the active driver's cached link
+state. Drivers can implement `.link_state` to report searching, pairing or
+connected independently of automatic host selection. Otherwise the core
+uses `.is_connected` when available and reports unknown when absent.
+
+`connection_pair(host)` requests pairing on the active host and returns
+false if unsupported or inactive. Drivers that can only forget a bond
+and start over continue to use `connection_unpair(host)`.
+
+With RGB Matrix and `CONNECTION_INDICATOR_ENABLE = yes`, call
+`connection_indicator_render(led)` from the indicators hook every frame,
+passing the selected device LED or `NO_LED`. It blinks blue for Bluetooth
+and red for the dongle every 500 ms while searching or 200 ms while
+pairing. The return value stays true through dark phases. Set
+`CONNECTION_INDICATOR_TIMEOUT` in milliseconds to stop blinking without
+stopping the radio. The timeout counts whole phases, up to 255 per attempt.

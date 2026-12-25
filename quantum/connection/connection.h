@@ -177,6 +177,19 @@ void connection_prev_profile(connection_host_t host);
  */
 void connection_unpair(connection_host_t host);
 
+// Start pairing only if the requested host is already active.
+bool connection_pair(connection_host_t host);
+
+// Active link only. UNKNOWN means the driver cannot tell.
+connection_link_state_t connection_get_link_state(void);
+
+#ifdef CONNECTION_INDICATOR_ENABLE
+// Draw the current wireless host's indicator. Pass NO_LED for unmapped hosts.
+// True throughout a blink, including the dark phase.
+bool connection_indicator_render(uint8_t led);
+void connection_indicator_reset(void);
+#endif
+
 /**
  * \brief Report whether a host's computer is asleep, e.g. USB suspend, or a dongle reporting its computer's state.
  *

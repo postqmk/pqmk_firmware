@@ -282,3 +282,21 @@ void connection_unpair(connection_host_t host) {
         driver->unpair();
     }
 }
+
+bool connection_pair(connection_host_t host) {
+    host_driver_t *driver = connection_get_host_driver(host);
+    if (!driver || !driver->pair || driver != host_get_active_driver()) return false;
+    driver->pair();
+#ifdef CONNECTION_INDICATOR_ENABLE
+    connection_indicator_reset();
+#endif
+    return true;
+}
+
+connection_link_state_t connection_get_link_state(void) {
+    host_driver_t *driver = host_get_active_driver();
+    if (!driver) return CONNECTION_LINK_UNKNOWN;
+    if (driver->link_state) return driver->link_state();
+    if (!driver->is_connected) return CONNECTION_LINK_UNKNOWN;
+    return driver->is_connected() ? CONNECTION_LINK_CONNECTED : CONNECTION_LINK_SEARCHING;
+}

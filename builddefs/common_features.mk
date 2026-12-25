@@ -1022,6 +1022,14 @@ ifeq ($(strip $(LOW_POWER_ENABLE)), yes)
     CONNECTION_ENABLE := yes
 endif
 
+ifeq ($(strip $(CONNECTION_INDICATOR_ENABLE)),yes)
+    ifeq ($(strip $(RGB_MATRIX_ENABLE)),yes)
+        CONNECTION_ENABLE := yes
+        OPT_DEFS += -DCONNECTION_INDICATOR_ENABLE
+        SRC += $(QUANTUM_DIR)/connection/indicator.c
+    endif
+endif
+
 VALID_WIRELESS_DRIVER_TYPES := linker
 ifneq ($(strip $(WIRELESS_DRIVER)),)
     ifeq ($(filter $(strip $(WIRELESS_DRIVER)),$(VALID_WIRELESS_DRIVER_TYPES)),)
