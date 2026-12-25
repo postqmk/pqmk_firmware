@@ -1246,3 +1246,9 @@ Keymap-level callback, invoked after current animation frame is rendered but bef
 #### Return Value {#api-rgb-matrix-indicators-advanced-user-return}
 
 `true` to continue running the keyboard-level callback.
+
+### Held keys
+
+Define `ENABLE_RGB_MATRIX_HELD_KEYS` to light the current matrix positions
+in the selected color until released, including keys held when the effect
+starts. It reads a row per pass and needs no hit history.

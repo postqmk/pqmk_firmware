@@ -1084,6 +1084,19 @@ def effect_image(effect):
     return data
 
 
+def test_held_keys_uses_matrix_state_without_hits(tmp_path):
+    # Hold a chord before the first frame, without generating any hit events.
+    keys = [(i, *led['matrix']) for i, led in enumerate(harness_layout()) if 'matrix' in led][:10]
+    down = [f'down {row} {col}' for _, row, col in keys]
+    up = [f'up {row} {col}' for _, row, col in keys]
+    out = run(effect_image('HELD_KEYS'), 'hsv 0 255 255', *down, 'frame init', 'dump', 'now 5000', 'frame', 'dump', *up, 'frame', 'dump', tmp_path=tmp_path)
+    expected = ['000000'] * len(harness_layout())
+    for i, _, _ in keys:
+        expected[i] = 'ff0000'
+    assert leds(out[2]) == leds(out[4]) == expected
+    assert set(leds(out[6])) == {'000000'}
+
+
 def test_digital_rain_colours_match_qmks(tmp_path):
     # Its random drops can't be compared frame by frame, but its colours can: QMK's effect writes them without the
     # brightness curve, from each key's level, and so does the script (rgb_raw()). Every level is drawn with the

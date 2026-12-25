@@ -1,0 +1,8 @@
+// Light each key in the selected colour for as long as it is held.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+type animation
+
+render {
+    color hsv(hue, sat, if pressed { 100 } else { 0 })
+}
