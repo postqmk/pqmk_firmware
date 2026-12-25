@@ -744,7 +744,7 @@ def _extract_rules_mk(info_data, rules):
     if info_data['processor'] in CHIBIOS_PROCESSORS:
         arm_processor_rules(info_data, rules)
 
-    elif info_data['processor'] == 'mcs51':
+    elif info_data['processor'] in ('mcs51', 'SH68F90'):
         info_data['processor_type'] = 'mcs51'
         info_data['platform'] = 'MCS51'
         info_data['platform_key'] = 'mcs51'

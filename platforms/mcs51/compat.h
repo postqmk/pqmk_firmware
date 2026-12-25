@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
+#if defined(QMK_MCU_SH68F90) && defined(LOW_POWER_ENABLE)
+#    include "sh68f90/power.h"
+#endif
 #define ARRAY_SIZE(array) (sizeof(array) / sizeof((array)[0]))
 
 // An unused report_joystick_t must still have a member in standard C.
@@ -31,4 +34,10 @@
 // A per-pass snapshot in XRAM costs most of the timer reads it saves.
 #if defined(SCAN_TIME_ENABLE) && defined(__MCC51__) && !defined(SCAN_TIME_STORAGE)
 #    define SCAN_TIME_STORAGE __data
+#endif
+
+// SH68F90 USB and radio drivers use fixed callback tables. Keep the active
+// driver pointer writable while reading the tables directly from flash.
+#if defined(QMK_MCU_SH68F90) && !defined(HOST_DRIVER_STORAGE)
+#    define HOST_DRIVER_STORAGE const __code
 #endif

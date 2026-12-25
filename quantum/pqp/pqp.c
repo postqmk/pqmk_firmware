@@ -675,7 +675,7 @@ static void send_event(uint8_t group, uint8_t sub, uint8_t id, const void *data,
     if (!(subscriptions & group)) return;
     uint8_t frame[EVENT_CAPACITY] = {0xf1, 2, 0, 0, sub, id, 0, length + 1, ++event_counter};
     if (owner == host_get_driver()) {
-#ifdef PROTOCOL_CHIBIOS
+#if defined(PROTOCOL_CHIBIOS) || defined(QMK_MCU_SH68F90)
         extern bool pqp_usb_idle(void);
         if (!pqp_usb_idle()) return;
 #else
