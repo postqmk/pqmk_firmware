@@ -156,3 +156,19 @@ The timers are 16 bits wide, so the tick counter wraps every 6.5 seconds. `timer
 - **Inhibiting:** is one counter enough, or does each user need its own?
 - **Platforms:** which after WB32? STM32 stop modes differ per family; RP2040 dormant mode only wakes on GPIO or an external clock.
 - **Split keyboards:** how the half without a host follows the other half.
+
+### Optional idle policies
+
+Define these in `config.h` on boards that need them. Explicit power
+requests take priority over the automatic idle rules.
+
+* `LOW_POWER_INHIBIT_ON_USB` keeps the keyboard awake whenever VBUS is
+  present, even while using a wireless host. It requires cable detection.
+* `LOW_POWER_KEEP_AWAKE_WHILE_HELD` prevents automatic Sleep and Stop
+  while keys are held, even when the last input change was long ago.
+* `LOW_POWER_LOW_BATTERY_TIMEOUT` (ms) and `LOW_POWER_LOW_BATTERY_PERCENT`
+  allow early Stop on battery after inactivity. This uses a fresh driver
+  sample on each eligible pass. Use it with a cheap, nonblocking gauge
+  that reports `BATTERY_PERCENT_UNKNOWN` when unavailable.
+* `LOW_POWER_IDLE_ON_SLEEP` lets a platform implementing
+  `platform_low_power_idle()` wait for an interrupt between Sleep scans.

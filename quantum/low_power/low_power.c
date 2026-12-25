@@ -193,7 +193,7 @@ static bool powered_by_host(connection_host_t host) {
 // down with it. Without a cable (usb_vbus_state(), from USB_VBUS_PIN), the keyboard runs on its battery like on a
 // wireless host; boards that can't tell say there's always a cable.
 static bool stop_on_idle(connection_host_t host) {
-    return deepest_level() >= LOW_POWER_STOP && LOW_POWER_STOP_TIMEOUT && !inhibitors && last_input_activity_elapsed() >= LOW_POWER_STOP_TIMEOUT && (host != CONNECTION_HOST_USB || !usb_vbus_state());
+    return deepest_level() >= LOW_POWER_STOP && (LOW_POWER_STOP_TIMEOUT != 0) && !inhibitors && last_input_activity_elapsed() >= LOW_POWER_STOP_TIMEOUT && (host != CONNECTION_HOST_USB || !usb_vbus_state());
 }
 
 // Tell the host that was active when the keyboard went to sleep about a new level.
@@ -313,12 +313,47 @@ static void leave(low_power_wake_t reason) {
     low_power_exit_kb(LOW_POWER_SLEEP, reason);
 }
 
+#ifdef LOW_POWER_LOW_BATTERY_TIMEOUT
+#    include "battery_driver.h"
+_Static_assert(LOW_POWER_LOW_BATTERY_TIMEOUT > 0 && LOW_POWER_LOW_BATTERY_PERCENT >= 0 && LOW_POWER_LOW_BATTERY_PERCENT <= 100, "Invalid low battery policy");
+
+// Sample only once the shorter idle timeout expires. A stale cached
+// percentage must never force Stop after the gauge stops answering.
+static bool low_battery_idle(void) {
+    if (last_input_activity_elapsed() < LOW_POWER_LOW_BATTERY_TIMEOUT) return false;
+#    ifndef LOW_POWER_INHIBIT_ON_USB
+    if (usb_vbus_state()) return false;
+#    endif
+#    ifdef PQP_ENABLE
+    if (pqp_transaction_active() || pqp_watching()) return false;
+#    endif
+    return battery_driver_sample_percent() <= LOW_POWER_LOW_BATTERY_PERCENT;
+}
+#endif
+
+static bool held_keys_block_idle(void) {
+#ifdef LOW_POWER_KEEP_AWAKE_WHILE_HELD
+    return matrix_any_key_pressed();
+#else
+    return false;
+#endif
+}
+
 static void active_task(connection_host_t host, bool host_asleep) {
     low_power_level_t target = supported_level(requested);
     requested                = LOW_POWER_ACTIVE;
 
     if (target == LOW_POWER_ACTIVE && !inhibitors) {
+#ifdef LOW_POWER_INHIBIT_ON_USB
+        // Avoid both 32-bit activity checks on every externally powered scan.
+        if (usb_vbus_state()) return;
+#endif
         uint32_t timeout = low_power_get_sleep_timeout();
+#ifdef LOW_POWER_LOW_BATTERY_TIMEOUT
+        if (low_battery_idle()) {
+            target = supported_level(LOW_POWER_STOP);
+        } else
+#endif
         if (host_asleep) {
             target = LOW_POWER_SLEEP;
         } else if (timeout && last_input_activity_elapsed() >= timeout && !powered_by_host(host)) {
@@ -328,6 +363,9 @@ static void active_task(connection_host_t host, bool host_asleep) {
 #endif
             target = LOW_POWER_SLEEP;
         }
+        // Only check the matrix on a possible transition. Explicit
+        // requests still take precedence over idle policy.
+        if (target != LOW_POWER_ACTIVE && held_keys_block_idle()) return;
     }
 
     if (target != LOW_POWER_ACTIVE) {
@@ -391,6 +429,16 @@ static void sleep_task(connection_host_t host, bool host_asleep) {
 
     if (target >= LOW_POWER_STOP) {
         enter_stop(target);
+#ifdef LOW_POWER_INHIBIT_ON_USB
+    } else if (usb_vbus_state()) {
+        leave(LOW_POWER_WAKE_REQUEST);
+#endif
+    } else if (held_keys_block_idle()) {
+        leave(LOW_POWER_WAKE_REQUEST);
+#ifdef LOW_POWER_LOW_BATTERY_TIMEOUT
+    } else if (!inhibitors && deepest_level() >= LOW_POWER_STOP && low_battery_idle()) {
+        enter_stop(LOW_POWER_STOP);
+#endif
     } else if (stop_on_idle(host)) {
         enter_stop(LOW_POWER_STOP);
     }

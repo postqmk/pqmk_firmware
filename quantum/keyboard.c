@@ -447,6 +447,9 @@ __attribute__((weak)) void housekeeping_task_user(void) {}
 void housekeeping_task(void) {
     housekeeping_task_modules();
     housekeeping_task_kb();
+#if defined(LOW_POWER_ENABLE) && defined(LOW_POWER_IDLE_ON_SLEEP)
+    if (low_power_get_level() == LOW_POWER_SLEEP) platform_low_power_idle();
+#endif
 #ifdef DYNAMIC_MACRO_ASYNC
     dynamic_macro_task();
 #endif

@@ -60,6 +60,12 @@ enum {
  */
 low_power_level_t low_power_get_level(void);
 
+#ifdef LOW_POWER_IDLE_ON_SLEEP
+// Wait for an interrupt between foreground passes. Must return in time
+// to service the next poll and leave the matrix ready for scanning.
+void platform_low_power_idle(void);
+#endif
+
 #ifdef LOW_POWER_RUNTIME_CONFIG
 // Volatile idle timeout in ms. Zero disables idle sleep.
 uint32_t         low_power_get_sleep_timeout(void);

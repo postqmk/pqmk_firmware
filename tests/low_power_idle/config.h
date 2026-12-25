@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#pragma once
+#include "test_common.h"
+#define LOW_POWER_SLEEP_TIMEOUT 200
+#define LOW_POWER_STOP_TIMEOUT 400
+#define LOW_POWER_INHIBIT_ON_USB
+#define LOW_POWER_KEEP_AWAKE_WHILE_HELD
+#define LOW_POWER_LOW_BATTERY_TIMEOUT 100
+#define LOW_POWER_LOW_BATTERY_PERCENT 20
+#define LOW_POWER_IDLE_ON_SLEEP
