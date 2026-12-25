@@ -8,6 +8,12 @@ _Static_assert(MATRIX_ROWS == 17 && MATRIX_COLS == 6, "Unexpected RK87 matrix si
 // Only change bits belonging to the matrix. Other pins include the radio bus.
 #include "sh68f90/ports.h"
 
+#ifdef RK87_PWM
+#    include "rk87_pwm.h"
+#endif
+
+// Also used by the RK87 PWM handler. The plain declaration makes the
+// inline definition below the external one.
 void matrix_window_deselect(void);
 
 inline void matrix_window_deselect(void) {
@@ -75,6 +81,16 @@ static inline uint8_t matrix_window_read_row(uint8_t row) {
     return first == second ? first : 0xff;
 }
 
+#ifdef RK87_PWM
+#    define MATRIX_WINDOW_SAMPLES 4
+#    define MATRIX_WINDOW_SETTLE_NOPS 32
+#    define MATRIX_WINDOW_DIRECT_DELAY() sh68f90_delay_iterations(RK87_DESELECT_DELAY)
+#    include "matrix_window.h"
+
+bool matrix_scan_custom(matrix_row_t current_matrix[]) {
+    return matrix_window_scan(current_matrix, rk87_pwm_task());
+}
+#else
 bool matrix_scan_custom(matrix_row_t current_matrix[]) {
     bool changed = false;
     for (uint8_t row = 0; row < MATRIX_ROWS; ++row) {
@@ -89,11 +105,15 @@ bool matrix_scan_custom(matrix_row_t current_matrix[]) {
     }
     return changed;
 }
+#endif
 
 #ifdef LOW_POWER_ENABLE
 #    include "low_power.h"
 
 void low_power_matrix_arm(void) {
+#    ifdef RK87_PWM
+    sh68f90_pwm_stop();
+#    endif
     // Sink87G 2101 at 0x5ec2. All 17 drives low, only senses pulled up.
     P6PCR = 0;
     P5PCR &= ~0x87;

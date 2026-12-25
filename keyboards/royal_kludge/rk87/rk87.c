@@ -67,6 +67,18 @@ void keyboard_post_init_kb(void) {
 
 #endif
 
+#ifdef RGB_MATRIX_SLOT_ENABLE
+#    include "rgb_record.h"
+#endif
+#ifdef RK87_PWM
+#    include "rk87_pwm.h"
+
+bool shutdown_kb(bool jump_to_bootloader) {
+    sh68f90_pwm_stop();
+    return shutdown_user(jump_to_bootloader);
+}
+#endif
+
 void housekeeping_task_kb(void) {
 #ifdef WIRELESS_DRIVER_BK3632
     mode_switch_task();
@@ -99,9 +111,27 @@ static void update_indicators(void) {
 #ifdef LOW_POWER_ENABLE
     active = active && low_power_get_level() == LOW_POWER_ACTIVE;
 #endif
+#    ifdef RGB_MATRIX_SLOT_ENABLE
+    if (active && rgb_record_is_editing()) {
+        caps_led = win_led = (timer_read() & 256) != 0;
+        return;
+    }
+#    endif
     caps_led = !(active && caps_locked);
     win_led  = !(active && win_locked);
 }
+
+#    ifdef RGB_MATRIX_SLOT_ENABLE
+// The GPIO lamps need a refresh even when the host lock bits stay the same.
+bool rgb_matrix_indicators_kb(void) {
+    if (rgb_record_is_editing()) update_indicators();
+    return rgb_matrix_indicators_user();
+}
+
+void rgb_record_edit_finished_kb(void) {
+    update_indicators();
+}
+#    endif
 
 void led_update_ports(led_t state) {
     caps_locked = state.caps_lock;
@@ -154,3 +184,35 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
     }
     return !win_locked || (keycode != KC_LGUI && keycode != KC_RGUI);
 }
+
+#if defined(RK87_PWM) && defined(RK87_CHARGE_STATUS)
+// Only the lamp depends on the selected host. PQP always reports the charger state.
+static bool charge_lamp_active(rk87_charge_t charge, bool usb) {
+    return charge == RK87_CHARGING || (charge == RK87_FULL && !usb);
+}
+
+// Stock 2149 uses the green and blue channels of two unpopulated
+// switches (indices 0x62 and 0x64 in its column-major 21-row table).
+bool rk87_status_active(bool usb) {
+    led_t leds = host_keyboard_led_state();
+    return leds.caps_lock || leds.scroll_lock || win_locked || charge_lamp_active(rk87_charger(), usb);
+}
+
+bool rgb_matrix_indicators_kb(void) {
+    bool result = rgb_matrix_indicators_user();
+    led_t leds = host_keyboard_led_state();
+    rk87_charge_t charge = rk87_charger();
+    bool battery_led = charge_lamp_active(charge, connection_get_host() == CONNECTION_HOST_USB) && (charge == RK87_FULL || (timer_read() & 512));
+    bool win_led = win_locked;
+#    ifdef RGB_MATRIX_SLOT_ENABLE
+    // Blink both locks while painting, even when the slot is blank.
+    if (rgb_record_is_editing()) {
+        win_led = (timer_read() & 256) != 0;
+        leds.caps_lock = win_led;
+    }
+#    endif
+    sh68f90_pwm_set_pixel(14 * 6 + 1, 0, leds.caps_lock ? 255 : 0, leds.scroll_lock ? 255 : 0);
+    sh68f90_pwm_set_pixel(16 * 6 + 1, 0, win_led ? 255 : 0, battery_led ? 255 : 0);
+    return result;
+}
+#endif
