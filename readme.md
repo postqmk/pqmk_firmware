@@ -2,41 +2,48 @@
 
 **Post-Quantum Mechanical Keyboard firmware.** No lattices were harmed.
 
-PQMK is a fork of [QMK Firmware](https://github.com/qmk/qmk_firmware). It follows QMK's `develop` branch closely and adds what QMK doesn't take yet, starting with first-class support for wireless keyboards: USB, Bluetooth and 2.4 GHz in one firmware, with the keyboard choosing its connection at runtime.
+PQMK is a fork of [QMK Firmware](https://github.com/qmk/qmk_firmware) that tracks QMK's `develop` branch. It adds wireless host switching, power management, live configuration and programmable lighting. On a tri-mode keyboard you can switch between USB, Bluetooth and a 2.4 GHz receiver with one firmware image. For shared features and keymap syntax, see [QMK's documentation](https://docs.qmk.fm).
 
-PQMK is an independent project. It is not affiliated with or endorsed by the QMK project, but it builds on the work of everyone who has contributed to QMK, and of [tmk](https://github.com/tmk/tmk_keyboard) before it.
+PQMK is an independent project. It is not affiliated with or endorsed by the QMK project. It builds on the work of everyone who has contributed to QMK and to [tmk](https://github.com/tmk/tmk_keyboard) before it.
 
-## What PQMK adds
+## Improvements to QMK
 
-**SuperLumi lighting scripts.** Write your own RGB matrix effects as small scripts and upload them to a running keyboard over raw HID, without reflashing; on keyboards with storage for it, `--save` keeps one across restarts. SuperLumi extends [LumiScript](https://github.com/YarmanKB/lumiscript): most LumiScript scripts run as they are (only names that SuperLumi made keywords need changing), and SuperLumi adds loops, locals, arrays sized to the keyboard, and keyboard inputs such as recent key hits and the key matrix. The keyboard checks each script, runs it only once you confirm the upload with a key press on the keyboard, and runs it in short slices so it never holds up typing. Every core QMK RGB matrix effect comes as a SuperLumi script, as a starting point for your own. See [the SuperLumi documentation](docs/features/superlumi.md).
+- **[Connection hosts](docs/features/wireless.md#connection-hosts).** Keyboards can register additional hosts, check connection state and connect or disconnect on demand. Drivers can implement Bluetooth profile keycodes. You can keep using the radio while charging over USB.
+- **[USB suspend](docs/features/wireless.md#usb-suspend).** On ChibiOS, `USB_SUSPEND_NONBLOCKING` keeps the keyboard running when the computer sleeps, so you can switch to another host.
+- **[Dynamic macros](docs/features/dynamic_macros.md#nonblocking-playback).** With `DYNAMIC_MACRO_ASYNC = yes`, recorded keystrokes play back without blocking the scan loop. Pressing a key cancels playback.
+- **[RGB Matrix memory use](docs/features/rgb_matrix.md#shared-effect-storage).** Effects such as Digital Rain and Typing Heatmap share a buffer sized for the largest enabled effect that uses it.
+- **Indicators with the backlight off.** Enable `RGB_MATRIX_INDICATORS_WHEN_DISABLED` or `LED_MATRIX_INDICATORS_WHEN_DISABLED` to keep battery and connection indicators visible when lighting is off.
+- **[Tickless timing on WB32](docs/features/low_power.md#wb32-system-tick).** The system timer interrupts only when work is due. On the R87 Pro, the previous 100 kHz tick consumed 23% of CPU time.
 
-**Connection hosts.** QMK's fixed USB / Bluetooth / 2.4 GHz split becomes a table of hosts, and keyboards can register their own. Building on that:
-- hosts can have `connect`/`disconnect` and `is_connected` callbacks;
-- the Bluetooth profile keycodes are implemented, for drivers that support profiles;
-- USB can be stopped while another host is active, so a keyboard on a cable can still use its radio;
-- on ChibiOS, USB suspend can be handled without blocking (`USB_SUSPEND_NONBLOCKING`), so the keyboard keeps running, and can switch to wireless, while the USB host sleeps.
+## New core features in PQMK
 
-**[PQP](docs/pqp.md).** The R87 Pro Tri Mode, Ducky One 3 SF and One 3 Full enable PQP by default. Use `pqmk pqp` for discovery, remapping and lighting. Export VIA mappings before switching. `PQP_BOOTLOADER_ENABLE = yes` separately enables physically confirmed `pqmk bootloader`.
+- **[Low-power modes](docs/features/low_power.md).** Configure when an idle keyboard sleeps, how deeply it sleeps and what wakes it. Available power modes depend on the platform.
+- **[Post Quantum Protocol (PQP)](docs/pqp.md).** Discover the keyboard's layout, remap keys and adjust lighting with `pqmk pqp`. PQP is experimental. **Export VIA mappings before switching.**
+- **[SuperLumi lighting scripts](docs/features/superlumi.md).** Write an RGB Matrix effect and upload it over raw HID without reflashing. The keyboard checks the script, waits for a physical confirmation and runs it in short slices between scans. On supported boards, `--save` keeps a script across restarts. SuperLumi extends [LumiScript](https://github.com/YarmanKB/lumiscript) with loops, local variables, keyboard-sized arrays and access to recent key hits and the matrix. Most LumiScript scripts run unchanged. The included examples cover QMK's built-in RGB Matrix effects.
+- **[Per-key lighting editor](docs/features/rgb_matrix.md#per-key-slots).** Choose colours directly on the keyboard and save up to three patterns. Reopen a pattern to change individual keys without clearing the rest.
+- **[Bootloader access from the CLI](docs/features/rawhid.md#restarting-in-the-bootloader).** With `PQP_BOOTLOADER_ENABLE = yes`, run `pqmk bootloader` and confirm on the keyboard. For development on legacy firmware, `RAW_HID_BOOTLOADER_ENABLE = yes` enables `pqmk bootloader --legacy` without physical confirmation.
 
-**Restarting legacy firmware in the bootloader from the computer.** For development, `RAW_HID_BOOTLOADER_ENABLE = yes` lets `pqmk bootloader --legacy` restart a running keyboard in its bootloader over raw HID, ready for flashing. See [Raw HID](docs/features/rawhid.md#restarting-in-the-bootloader).
+## Platforms and drivers
 
-**A tickless system tick on WB32.** WB32 keyboards no longer spend about a quarter of their CPU time on a 100 kHz timer interrupt: the tick only interrupts when something is due. See [the low power documentation](docs/features/low_power.md#wb32-system-tick).
+- **[MCS-51](platforms/mcs51/).** Build 8051 firmware with [mcc51](https://github.com/postqmk/mcc51) or SDCC. The [SinoWealth SH68F90](platforms/mcs51/sh68f90/) defaults to mcc51 and supports USB HID, flash-backed settings and PWM-driven matrix scanning and lighting. The [Onekey target](keyboards/handwired/onekey/mcs51/) uses SDCC and runs in uCsim.
+- **[NuMicro NUC1261](platforms/chibios/mcu_selection.mk).** Atomic GPIO access and peripheral DMA (PDMA) come from [PQMK's ChibiOS-Contrib fork](https://github.com/postqmk/ChibiOS-Contrib), included as a Git submodule.
+- **[Linker](docs/features/wireless.md#linker-wireless-module) and [BK3632-compatible modules](docs/features/wireless.md#bk3632-compatible-spi-modules).** Linker uses UART and BK3632 uses SPI. Both drivers support Bluetooth profiles and 2.4 GHz receivers. See the [wireless guide](docs/features/wireless.md) for configuration.
 
-**Indicators with the lighting off.** With `RGB_MATRIX_INDICATORS_WHEN_DISABLED` (or the LED matrix equivalent), indicators such as battery and connection status stay visible when the per-key lighting is turned off.
+## Keyboards added
 
-**Platforms, drivers and keyboards**
+On the R87 Pro and both Ducky One 3 models, `default` includes PQP and SuperLumi. Choose `static` for a fixed keymap. The R87 Pro keeps SuperLumi in both builds.
 
-- The [MCS-51 platform](platforms/mcs51/) builds 8051 firmware with SDCC. Its [Onekey target](keyboards/handwired/onekey/mcs51/) runs in uCsim.
-- The [NuMicro NUC1261 platform](platforms/chibios/mcu_selection.mk) uses ChibiOS with atomic GPIO pin access and PDMA support from [ChibiOS-Contrib](lib/chibios-contrib/).
-- The Linker wireless driver supports Bluetooth and 2.4 GHz on tri-mode keyboards.
-- The [Ducky One 3 SF (DKON2167ST)](keyboards/ducky/one3/sf/) supports ANSI and experimental ISO in one image per keymap. It uses PDMA for per-key RGB and saves settings in flash. At startup, DIP 1 enables the function-row shortcut and DIP 2 selects 6KRO (on) or NKRO (off). The default keymap includes PQP and SuperLumi.
-- The [Ducky One 3 RGB full-size (108-key ANSI)](keyboards/ducky/one3/full/) shares the SF’s GPIO scanner, PDMA lighting and Data Flash support. **Experimental, tested only in the emulator.**
-- The [Royal Kludge R87 Pro (tri-mode)](keyboards/royal_kludge/r87pro_tri_mode/) supports USB, Bluetooth and 2.4 GHz.
-- The [Royal Kludge RK87 Tri-Mode and Sink87G RGB](keyboards/royal_kludge/rk87/) use the SinoWealth SH68F90 platform. Both support USB NKRO, media keys, PQP with mcc51, Bluetooth and [2.4 GHz typing](docs/features/wireless.md#bk3632-compatible-spi-modules). Bluetooth on the Sink87G RGB is experimental.
+On the RK87 Tri-Mode and Sink87G RGB, `default` includes wireless and [PQP over USB](keyboards/royal_kludge/rk87/readme.md#pqp-over-usb) with mcc51. The SDCC build omits PQP.
 
-See [the wireless documentation](docs/features/wireless.md) for the details.
+| Keyboard | Features and hardware status |
+| --- | --- |
+| [Ducky One 3 SF (DKON2167ST)](keyboards/ducky/one3/sf/) | ANSI and experimental ISO in one image per keymap, PDMA lighting and flash-backed settings. At startup, DIP 1 enables the function-row shortcut and DIP 2 selects 6KRO (on) or NKRO (off). |
+| [Ducky One 3 RGB full-size](keyboards/ducky/one3/full/) | 108-key ANSI. Shares the SF's GPIO scanner, PDMA lighting and Data Flash support. **Experimental, tested only in the emulator.** |
+| [Royal Kludge R87 Pro Tri-Mode](keyboards/royal_kludge/r87pro_tri_mode/) | USB, three Bluetooth profiles and a 2.4 GHz receiver via the Linker module. PQP works over USB and the receiver. Includes a volume knob and side light bar. |
+| [Royal Kludge RK87 Tri-Mode](keyboards/royal_kludge/rk87/readme.md) | USB NKRO, 2.4 GHz and all three Bluetooth slots tested on hardware. Supports the physical mode switches, Windows and Mac layouts, and all four status lamps. |
+| [Royal Kludge Sink87G RGB](keyboards/royal_kludge/rk87/) | USB NKRO, media keys, Esc Bootmagic, PQP remapping and 2.4 GHz typing tested on revision 2101. PQMK adds experimental Bluetooth Classic and BLE support beyond the vendor's USB and 2.4 GHz modes. |
 
-Everything else is QMK: the features, keyboards, keymaps and tools all work as they do there, and [QMK's documentation](https://docs.qmk.fm) applies.
+The RK87 Tri-Mode and Sink87G RGB ports are experimental and use different radio pins. **Do not cross-flash their images.**
 
 ## Getting started
 
