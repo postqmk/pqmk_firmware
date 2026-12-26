@@ -16,6 +16,16 @@ Flashing example for this keyboard:
 
 See the [build environment setup](https://docs.qmk.fm/#/getting_started_build_tools) and the [make instructions](https://docs.qmk.fm/#/getting_started_make_guide) for more information. Brand new to QMK? Start with our [Complete Newbs Guide](https://docs.qmk.fm/#/newbs).
 
+## Build profiles
+
+The `default` keymap includes wireless, SuperLumi and [PQP](../../../docs/pqp.md)
+with five remappable layers. Use Fn + Calculator to confirm changes when
+prompted. Use `static` for a fixed keymap with wireless and SuperLumi.
+
+If you're upgrading from VIA, [back up your keymap](../../../docs/pqp.md#preserving-a-keymap)
+before flashing. To build the old five-layer VIA configuration, use
+`pqmk compile -kb royal_kludge/r87pro_tri_mode -km static -e VIA_ENABLE=yes -e EXTRAFLAGS=-DDYNAMIC_KEYMAP_LAYER_COUNT=5`.
+
 ## Bootloader
 
 Enter the bootloader in 3 ways:

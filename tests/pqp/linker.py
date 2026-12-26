@@ -28,7 +28,9 @@ from pqp.rules import encode
 class Linker:
     instruction_limit = 100_000
 
-    def __init__(self, elf_path=root / ".build/royal_kludge_r87pro_tri_mode_pqp.elf"):
+    target = "royal_kludge_r87pro_tri_mode_default"
+
+    def __init__(self, elf_path=root / ".build" / f"{target}.elf"):
         self.machine = u = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
         u.mem_map(0x08000000, 0x20000)
         u.mem_map(0x20000000, 0x10000)
@@ -418,11 +420,17 @@ def action_trace(io):
     reports = []
 
     def sent(cpu, address, size, name):
-        if name == "host_nkro_send":
+        if name == "host_keyboard_nkro_send":
+            # Normalize the combined 8-byte boot prefix and NKRO bitmap
+            # to the same report ID, modifiers and bitmap as the split report.
+            raw = bytes(cpu.mem_read(cpu.reg_read(UC_ARM_REG_R0), 14))
+            reports.append(bytes(1) + raw[:1] + raw[8:])
+        elif name == "host_nkro_send":
             reports.append(bytes(cpu.mem_read(cpu.reg_read(UC_ARM_REG_R0), 8)))
         cpu.reg_write(UC_ARM_REG_PC, cpu.reg_read(UC_ARM_REG_LR))
 
-    for name in ("host_nkro_send", "chThdSleep"):
+    sender = "host_keyboard_nkro_send" if "host_keyboard_nkro_send" in io.symbols else "host_nkro_send"
+    for name in (sender, "chThdSleep"):
         address = io.symbols[name] & ~1
         io.machine.hook_add(UC_HOOK_CODE, sent, name, address, address)
 

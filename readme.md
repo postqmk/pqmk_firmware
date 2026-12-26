@@ -16,7 +16,7 @@ PQMK is an independent project. It is not affiliated with or endorsed by the QMK
 - USB can be stopped while another host is active, so a keyboard on a cable can still use its radio;
 - on ChibiOS, USB suspend can be handled without blocking (`USB_SUSPEND_NONBLOCKING`), so the keyboard keeps running, and can switch to wireless, while the USB host sleeps.
 
-**[PQP](docs/pqp.md).** The experimental `pqp` keymaps on the R87 Pro Tri Mode and One 3 SF and Full support discovery, remapping and lighting through `pqmk pqp`. Export VIA mappings before switching. `PQP_BOOTLOADER_ENABLE = yes` separately enables physically confirmed `pqmk bootloader`.
+**[PQP](docs/pqp.md).** The R87 Pro Tri Mode enables PQP by default. The One 3 SF and Full offer it through their `pqp` keymaps. Use `pqmk pqp` for discovery, remapping and lighting. Export VIA mappings before switching. `PQP_BOOTLOADER_ENABLE = yes` separately enables physically confirmed `pqmk bootloader`.
 
 **Restarting legacy firmware in the bootloader from the computer.** For development, `RAW_HID_BOOTLOADER_ENABLE = yes` lets `pqmk bootloader --legacy` restart a running keyboard in its bootloader over raw HID, ready for flashing. See [Raw HID](docs/features/rawhid.md#restarting-in-the-bootloader).
 
@@ -50,8 +50,8 @@ pqmk setup
 Building and flashing work as in QMK, for example:
 
 ```sh
-pqmk compile -kb royal_kludge/r87pro_tri_mode -km via
-pqmk flash -kb royal_kludge/r87pro_tri_mode -km via
+pqmk compile -kb royal_kludge/r87pro_tri_mode -km default
+pqmk flash -kb royal_kludge/r87pro_tri_mode -km default
 ```
 
 `make` uses `pqmk` when it's installed, and falls back to `qmk` otherwise.

@@ -89,18 +89,18 @@ class SideLight(Linker):
 
 def keyboard(board):
     if board == "side":
-        return SideLight(), "royal_kludge_r87pro_tri_mode"
+        return SideLight(), Linker.target
     if board in ("linker", "usb", "wide"):
         io = Linker()
         io.usb = board != "linker"
         io.size = 64 if board == "wide" else 32
-        return io, "royal_kludge_r87pro_tri_mode"
+        return io, Linker.target
     sys.path.insert(0, str(root.parent / "lab"))
     from ducky_chibios.check import RT
 
     revision, kib = board.split("-")
-    target = "ducky_one3_" + revision
-    io = RT(root / ".build" / f"{target}_pqp.elf", revision == "full", True, int(kib))
+    target = f"ducky_one3_{revision}_pqp"
+    io = RT(root / ".build" / f"{target}.elf", revision == "full", True, int(kib))
     io.connect()
     return io, target
 
@@ -112,7 +112,7 @@ class Exercise:
         self.io = io
         self.transport = Reports(io, trace)
         self.k = client.Client(self.transport)
-        metadata = root / ".build" / f"obj_{target}_pqp" / "src" / "pqp_meta.json"
+        metadata = root / ".build" / f"obj_{target}" / "src" / "pqp_meta.json"
         self.doc = json.loads(metadata.read_bytes())
         assert self.k.describe() == self.doc
         self.raw = self.k.read(0, 0)

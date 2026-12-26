@@ -64,3 +64,7 @@ const uint16_t PROGMEM encoder_map[][NUM_ENCODERS][NUM_DIRECTIONS] = {
     [SYSTEM]   = {ENCODER_CCW_CW(_______, _______)},
 };
 // clang-format on
+
+#ifdef PQP_ENABLE
+#    include "pqp/dynamic.h"
+#endif
