@@ -1,7 +1,7 @@
 # PQP: Post Quantum Protocol
 
 ::: warning
-PQP 1.0 is experimental. The R87 Pro Tri Mode enables PQP by default. The One 3 SF and Full offer it through their `pqp` keymaps. **Export VIA data before changing firmware.** First boot on a different storage format resets the dynamic map and macros. See [migration](#build-options-and-migration) and the [implementation log](#implementation-log).
+PQP 1.0 is experimental. The R87 Pro Tri Mode, Ducky One 3 SF and One 3 Full enable PQP by default. **Export VIA data before changing firmware.** First boot on a different storage format resets the dynamic map and macros. See [migration](#build-options-and-migration) and the [implementation log](#implementation-log).
 :::
 
 PQP is one protocol between a PQMK keyboard and a program on the computer. It replaces VIA, Vial-style extensions, SuperLumi's upload commands, the raw HID bootloader request and any other one-off raw HID command with a single set of rules for framing, discovery, bulk data, events and user consent.
@@ -428,12 +428,12 @@ To add a keyboard switch, see `keyboards/royal_kludge/r87pro_tri_mode/keymaps/de
 
 ## Build options and migration
 
-Set `PQMK_HOME` to this checkout before invoking the launcher. The R87 Pro (`royal_kludge/r87pro_tri_mode`) uses `default` for PQP and SuperLumi and `static` for a fixed keymap. For `ducky/one3/sf` and `ducky/one3/full`, select `pqp` explicitly. The TypeScript client in `data/pqp/client.ts` expects a report exchange function.
+Set `PQMK_HOME` to this checkout before invoking the launcher. Use `default` for PQP and SuperLumi on `royal_kludge/r87pro_tri_mode`, `ducky/one3/sf` and `ducky/one3/full`. Use `static` for a fixed keymap. The Ducky static builds omit SuperLumi. The TypeScript client in `data/pqp/client.ts` expects a report exchange function.
 
 ```sh
 export PQMK_HOME="$PWD"
-pqmk lint -kb ducky/one3/sf -km pqp
-pqmk compile -kb ducky/one3/sf -km pqp
+pqmk lint -kb ducky/one3/sf -km default
+pqmk compile -kb ducky/one3/sf -km default
 ```
 
 `PQP_ENABLE = yes` enables raw HID and dynamic keymaps and excludes VIA and legacy raw bootloader commands. The supplied keymaps enable SuperLumi. Add `-e PQP_BOOTLOADER_ENABLE=yes` only for builds that should offer a physically confirmed bootloader restart. Check Device capability bit 0. `pqmk bootloader` and `pqmk superlumi-upload` default to PQP. For older devices explicitly pass `--legacy`. Neither command retries through the legacy protocol automatically.
@@ -530,7 +530,7 @@ replies, so the percentage can be stale while the radio is idle.
 
 ### Measurements
 
-These are bytes from the linked ARM images. The measurements use a development build with a 12-byte `QMK_VERSION`. The embedded revision string can shift the flash figures by a few bytes. Flash headroom is `__flash0_end__ - __flash0_free__`. Heap space is `__heap_end__ - __heap_base__` after static allocation. It does not measure stack high-water marks or the peak cost of a write. These measurements predate the profile renames. The R87 Pro’s five-layer VIA build used the fixed keymap (now `static`), and its PQP build used what is now `default`. The One 3 boards used `superlumi` (VIA) and `pqp`. All PQP builds had software bootloader entry off.
+These are bytes from the linked ARM images. The measurements use a development build with a 12-byte `QMK_VERSION`. The embedded revision string can shift the flash figures by a few bytes. Flash headroom is `__flash0_end__ - __flash0_free__`. Heap space is `__heap_end__ - __heap_base__` after static allocation. It does not measure stack high-water marks or the peak cost of a write. These measurements predate the profile renames. The R87 Pro’s five-layer VIA build used the fixed keymap (now `static`), and its PQP build used what is now `default`. The One 3 boards used the former `superlumi` (VIA) and `pqp` (now `default`) profiles. All PQP builds had software bootloader entry off.
 
 | Board | Layers | Macro bytes | Flash free, legacy → PQP | Heap, legacy → PQP | Description JSON → gzip | 24-byte reads |
 |---|---:|---:|---:|---:|---:|---:|
@@ -557,12 +557,24 @@ Record changes here with the date, evidence, resulting behaviour, compatibility 
 | 2026-12-24 | The One 3 SF synthetic analog build exceeded its flash budget by 128 bytes after adding display acknowledgement. | Encode PDMA data with a 128-byte nibble table. Both One 3 models retain the same flash partitions and waveform. | Compare all 256 channel values on both layouts and simulate a delayed frame and a PDMA abort. Check interrupt timing on hardware. |
 | 2026-12-24 | A battery driver can start without a reading, a tap dance can outlive a rule change and read-only builds can subscribe without confirmation. | Report unknown until the first valid sample, refuse rule changes during active dances and end subscriptions on USB session changes. | Run battery unit tests, Linker power and tap-dance tests, and One 3 core reset and suspend tests. |
 | 2026-12-26 | The R87 Pro now uses PQP by default. | Build `default` for PQP and `static` for the fixed keymap. Export VIA mappings before upgrading. | Confirmed PQP on hardware over USB and the stock 2.4 GHz dongle. Radio contention during sustained typing remains unmeasured. |
+| 2026-12-26 | Both One 3 models now use PQP and SuperLumi by default. | Use `static` for the fixed build. VIA remains a migration test fixture. | The SF retained six layers, the ANSI layout, macros and the 614-byte Chomper script across a VIA upgrade. Combined NKRO and script playback passed on hardware. Full-size remains emulator-only. |
 
 ## Reproducing the checks
 
 For the optional long confirmation test, build the R87 Pro `default` keymap with `EXTRAFLAGS="-DSUPERLUMI_CONFIRM_TIMEOUT=60000 -DSUPERLUMI_CONFIRM_COOLDOWN=3750"`. Run `uv run tests/pqp/linker.py --timing path/to/build.elf` to simulate a user confirming after 40 seconds and check both sides of the cooldown boundary. Use the default build for the other Linker tests.
 
-Run `pytest -q lib/python/qmk/tests/test_pqp.py` with `PYTHONPATH=$PWD/lib/python` and `ORIG_CWD=$PWD`. Run `uv run tests/pqp/linker.py` after building the R87 Pro. The test uses the real ELF with stub transports, timer and LED output. `uv run tests/pqp/one3.py` needs the optional sibling lab simulator and both `superlumi` and `pqp` ELFs for SF and Full. It covers both 128 and 256 KiB variants. Pass `sf` or `full` to select a model. Set `PQP_PROFILE=boot`, `analog` or `core` to test builds with bootloader enabled, the synthetic analog provider or SuperLumi disabled. For the SF fixed-map test, build with `-e SUPERLUMI_ENABLE=no -e PQP_STATIC_LAYERS=6` and run `PQP_PROFILE=static uv run tests/pqp/one3.py sf`. The default profile expects none of those overrides.
+Run `pytest -q lib/python/qmk/tests/test_pqp.py` with `PYTHONPATH=$PWD/lib/python` and `ORIG_CWD=$PWD`. Run `uv run tests/pqp/linker.py` after building the R87 Pro. The test uses the real ELF with stub transports, timer and LED output. `uv run tests/pqp/one3.py` needs the optional sibling lab simulator. Build both default ELFs and a VIA migration fixture for each model. The fixture uses a separate output name to preserve the fixed build.
+
+```sh
+for model in sf full; do
+    pqmk compile -kb "ducky/one3/$model" -km default
+    pqmk compile -kb "ducky/one3/$model" -km static -t elf \
+        -e VIA_ENABLE=yes -e SUPERLUMI_ENABLE=yes -e TARGET="ducky_one3_${model}_via_test"
+done
+uv run tests/pqp/one3.py
+```
+
+The test covers both 128 and 256 KiB variants. Pass `sf` or `full` to select a model. Set `PQP_PROFILE=boot`, `analog` or `core` to test builds with bootloader enabled, the synthetic analog provider or SuperLumi disabled. For the SF fixed-map test, build with `-e SUPERLUMI_ENABLE=no -e PQP_STATIC_LAYERS=6` and run `PQP_PROFILE=static uv run tests/pqp/one3.py sf`. The default profile expects none of those overrides.
 
 To test PQP without lighting, build both One 3 models with
 `-e SUPERLUMI_ENABLE=no -e RGB_MATRIX_ENABLE=no` and run

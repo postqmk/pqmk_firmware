@@ -28,18 +28,21 @@ system for German QWERTZ. The shortcuts below use US physical positions.
 
 The original firmware responded at matrix positions `[3,12]` and `[4,1]`
 in the emulator. The ISO switch and LED wiring still need a physical test.
-The default build drives both sets of LED positions. The VIA build lights
-the selected layout. SuperLumi sees all 69 logical positions in either
+The `static` build drives both sets of LED positions. The `default` build lights
+the layout selected through PQP. SuperLumi sees all 69 logical positions in either
 layout. The two ISO positions follow the original 67 ANSI LED indices.
 
 ## Build and install
 
 Use the pinned ChibiOS-Contrib revision with the Arm GNU toolchain.
 Both keymaps use the provisional USB ID `445b:0877` (DKON2167ST).
-The default build omits raw HID.
+The `default` build includes PQP and SuperLumi. The `static` build has a fixed
+keymap without raw HID or SuperLumi. [Export VIA data](../../../../docs/pqp.md#preserving-a-keymap)
+before upgrading from the old `superlumi` build.
 
 ```sh
 pqmk compile -kb ducky/one3/sf -km default
+pqmk compile -kb ducky/one3/sf -km static
 ```
 
 Install `nu-isp-cli` on your PATH. **Back up your layout and script source.
@@ -61,46 +64,32 @@ when the boundary already matches.
 D+L works independently of PQMK. Bootmagic on Esc during a normal cold plug
 requests LDROM and preserves settings.
 
-## VIA and SuperLumi
+## PQP and SuperLumi
 
-Build the combined keymap with
+The default build exposes six layers through [PQP](../../../../docs/pqp.md).
+They are base, F-row lock, Fn, numbers, mouse/lighting and system.
+Choose ANSI (default) or ISO in the configurator. The layout selection
+does not change remaps. RGB settings and saved scripts use separate storage.
 
-```sh
-pqmk compile -kb ducky/one3/sf -km superlumi
-```
-
-This produces `ducky_one3_sf_superlumi.bin`. Use `-km superlumi` in the flash
-commands above. Both features share one raw HID interface. A host program
-with access can change key mappings. Direct raw HID bootloader requests
-remain disabled unless explicitly enabled.
-
-**For private testing only.** Replace the provisional USB ID in both the
-firmware and VIA definition before distribution.
-
-Load the [V3 definition](../../../../docs/keyboard_files/ducky/one3sf-via.json)
-in VIA's Design tab. Under **Layouts → Physical layout**, choose **ANSI**
-(default) or **ISO**. VIA saves the selection without changing remaps.
-The six layers in order are base, F-row lock, Fn, numbers, mouse/lighting
-and system.
-VIA resets its keymap, macros and layout options when the firmware build
-date changes. Export your VIA configuration before updating. This reset
-also happens once when switching from a build with the experimental VIA
-signature. RGB settings and saved SuperLumi scripts are stored separately.
+The provisional USB ID is for private testing. Direct raw HID bootloader
+requests are disabled. Remapping and script uploads require physical
+confirmation.
 
 Turn the lighting on, then run these commands from the PQMK checkout.
 
 ```sh
-pqmk superlumi-upload --legacy --device 445b:0877 --info
-pqmk superlumi-upload --legacy --device 445b:0877 --save quantum/superlumi/examples/chomper.slumi
+pqmk superlumi-upload --device 445b:0877 --info
+pqmk superlumi-upload --device 445b:0877 --save quantum/superlumi/examples/chomper.slumi
 ```
 
-When the two keys blink, hold Fn and tap Delete. Confirmation uses the
-physical positions even after remapping. Release all keys and wait two seconds
-after saving so the wear-leveling driver can commit the selected effect. Omit
-`--save` to try a script in RAM. To remove the saved script, turn on lighting
-and run `pqmk superlumi-upload --legacy --device 445b:0877 --erase`.
+When the keys blink, hold Fn and tap Delete. Repeat when prompted to save.
+Confirmation uses the physical positions even after remapping. Release all
+keys and wait two seconds after saving so the wear-leveling driver can
+commit the selected effect. Omit `--save` to try a script in RAM. To remove
+a saved script, turn on lighting and run
+`pqmk superlumi-upload --device 445b:0877 --erase`.
 
-Both keymaps include all 50 built-in RGB Matrix effects. The SuperLumi
+Both keymaps include all 50 built-in RGB Matrix effects. The default
 keymap adds the script as mode 51.
 
 ## Default keymap
@@ -108,7 +97,9 @@ keymap adds the script as mode 51.
 The DIP switches are read at startup. DIP 1 enables the F-row lock shortcut.
 DIP 2 selects six-key rollover when on and NKRO when off. At startup the
 firmware updates the saved rollover mode only if it differs from DIP 2.
-DIP 3 and 4 are unused.
+DIP 3 and 4 are unused. With the optional `-e NKRO_BOOT_COMPAT_ENABLE=yes`
+override, report protocol always uses the combined 38-byte NKRO report
+and boot protocol uses six-key rollover regardless of DIP 2.
 The lock indicators are Caps (white), Scroll (magenta), Win (red) and F-row (orange).
 
 Hold Fn first. Keys in each row correspond to the actions in order.

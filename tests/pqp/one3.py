@@ -22,13 +22,13 @@ def exercise(revision, kib):
     full = revision == "full"
 
     def board(keymap):
-        if keymap == "pqp":
+        if keymap == "default":
             keymap += os.environ.get("PQP_SUFFIX", "")
         b = RT(w / ".build" / f"ducky_one3_{revision}_{keymap}.elf", full, True, kib)
         b.connect()
         return b
 
-    b = board("pqp")
+    b = board("default")
     k = Client(b)
     doc = k.describe()
     profile = os.environ.get("PQP_PROFILE", "default")
@@ -99,7 +99,7 @@ def exercise(revision, kib):
     k.setting("set", 3, "speed", 9)
     assert k.setting("save", 3, "brightness", 80) == 80
     assert k.setting("revert", 3, "speed") != 9
-    legacy = board("superlumi")
+    legacy = board("via_test")
     legacy.via(5, 0, 3, 1, 0, 5)
     source = via_export(
         legacy, doc["keyboard"]["path"], len(b.rows), 16 if full else 15, 0
@@ -265,7 +265,7 @@ def exercise(revision, kib):
     if kib == 256:
         # A dropped flush is not a displayed blink. Hold off the LED timer
         # while normal scanning, rendering and USB traffic continue.
-        b = board("pqp")
+        b = board("default")
         k = Client(b)
         # On Full the next SuperLumi render can start while the previous
         # blink is still scanning out. It must not erase the queued phase.
@@ -290,7 +290,7 @@ def exercise(revision, kib):
     if not full and kib == 256:
         # Without a power cycle between reset and save the mode still
         # belongs to the current effect table, not the pre-0069 one.
-        b = board("pqp")
+        b = board("default")
         k = Client(b)
         b.run(2100)
         k.confirm("reset", confirm)
@@ -340,7 +340,7 @@ def exercise(revision, kib):
 
         # Both resets must invalidate the marker before changing any data.
         # Fail only the first program so a stray payload write would succeed.
-        b = board("pqp")
+        b = board("default")
         k = Client(b)
         b.run(2100)
         changed = bytearray(k.read(2, 0))
@@ -364,7 +364,7 @@ def exercise(revision, kib):
         # the payload, and on the last program of the validity marker.
         # A failed write must never expose even half a keycode to scanning.
         for program in (2, 4, 6):
-            b = board("pqp")
+            b = board("default")
             k = Client(b)
             b.run(2100)
             before = k.read(2, 0)
@@ -385,7 +385,7 @@ def exercise(revision, kib):
 
         # Roll back a combined restore to a non-default live map, even
         # when the map write completed before the macro write failed.
-        b = board("pqp")
+        b = board("default")
         k = Client(b)
         b.run(2100)
         k.upload(2, 2, data, confirm)
@@ -402,7 +402,7 @@ def exercise(revision, kib):
 
         # The SF's manual mix overrides the normal solid colour. Inspect
         # actual output, since the HSV getters cannot see this override.
-        b = board("pqp")
+        b = board("default")
         k = Client(b)
 
         def lighting(key):

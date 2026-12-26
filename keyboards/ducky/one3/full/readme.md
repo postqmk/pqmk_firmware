@@ -12,33 +12,32 @@ Use the pinned ChibiOS-Contrib submodule and the Arm GNU toolchain.
 
 ```sh
 pqmk compile -kb ducky/one3/full -km default
-pqmk compile -kb ducky/one3/full -km superlumi
+pqmk compile -kb ducky/one3/full -km static
 ```
 
 Both keymaps use the provisional USB ID `445b:083c` (DKON2108ST).
-The default build omits raw HID. Both builds use the
+The `default` build includes [PQP](../../../../docs/pqp.md) and SuperLumi.
+The `static` build has a fixed keymap without raw HID or SuperLumi.
+Both builds use the
 shared GPIO scanner and PDMA driver. Eight 1 ms row slots give a nominal
 125 Hz refresh. The driver handles 114 RGB Matrix channels plus separate
 Num Lock, Caps Lock, Scroll Lock and Windows lock indicators.
 
-The combined build adds VIA and SuperLumi. Load the
-[VIA V3 definition](../../../../docs/keyboard_files/ducky/one3full-via.json)
-in VIA's Design tab. Four layers use 1,024 bytes of the 1,280-byte logical
-EEPROM. Hold Fn and tap Delete to confirm a script upload. Save the script
-explicitly to restore it at startup.
+The default build has four remappable layers. When upgrading from the
+former `superlumi` build, [export VIA data](../../../../docs/pqp.md#preserving-a-keymap)
+before flashing. Hold Fn and tap Delete whenever the keys blink to confirm
+an upload or save.
 
-The initial combined build leaves 328 bytes of heap after reserving the
-thread and interrupt stacks. Check the linker map when adding features.
-Stack usage and LED timing still need measurement on hardware.
+Flash and RAM headroom are limited. Check the linker map when adding
+features. Stack usage and LED timing still need measurement on hardware.
 
-**Private testing only.** Replace the provisional USB ID in both the
-firmware and VIA definition before distribution. Programs with raw HID access can
-remap keys. Direct raw HID bootloader requests are disabled by default.
+**Private testing only.** Replace the provisional USB ID before distribution.
+Direct raw HID bootloader requests are disabled by default.
 
-With lighting enabled, upload and save the example script using
+With the default build and lighting enabled, upload and save the example script using
 
 ```sh
-pqmk superlumi-upload --legacy --device 445b:083c --save quantum/superlumi/examples/chomper.slumi
+pqmk superlumi-upload --device 445b:083c --save quantum/superlumi/examples/chomper.slumi
 ```
 
 ## Controls
@@ -78,9 +77,8 @@ persistent storage disabled.
 The last 62 KiB hold two SuperLumi slots, five 2 KiB wear-leveling pages,
 the `CFL2` owner record and the loader request. On 256 KiB parts PQMK can
 import an intact `CFL1` log and script from the earlier APROM prototype.
-A simulated APROM update preserved the saved script and settings. VIA
-resets keymaps and macros when the build date changes. Back up your VIA
-configuration and script source before updating.
+A simulated APROM update preserved the saved script and settings.
+Back up your keymap and script source before updating.
 
 Hold Esc at startup for Bootmagic or use Fn + Esc at runtime. Both paths
 request LDROM with `dLuN`. The emulator checks the marker, USB detach and

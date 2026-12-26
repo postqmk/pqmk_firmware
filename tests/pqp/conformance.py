@@ -99,7 +99,7 @@ def keyboard(board):
     from ducky_chibios.check import RT
 
     revision, kib = board.split("-")
-    target = f"ducky_one3_{revision}_pqp"
+    target = f"ducky_one3_{revision}_default"
     io = RT(root / ".build" / f"{target}.elf", revision == "full", True, int(kib))
     io.connect()
     return io, target
