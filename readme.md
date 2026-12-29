@@ -26,7 +26,6 @@ PQMK is an independent project. It is not affiliated with or endorsed by the QMK
 ## Platforms and drivers
 
 - **[MCS-51](platforms/mcs51/).** Build 8051 firmware with [mcc51](https://github.com/postqmk/mcc51) or SDCC. The [SinoWealth SH68F90](platforms/mcs51/sh68f90/) defaults to mcc51 and supports USB HID, flash-backed settings and PWM-driven matrix scanning and lighting. The [Onekey target](keyboards/handwired/onekey/mcs51/) uses SDCC and runs in uCsim.
-- **[NuMicro NUC1261](platforms/chibios/mcu_selection.mk).** Atomic GPIO access and peripheral DMA (PDMA) come from [PQMK's ChibiOS-Contrib fork](https://github.com/postqmk/ChibiOS-Contrib), included as a Git submodule.
 - **[Linker](docs/features/wireless.md#linker-wireless-module) and [BK3632-compatible modules](docs/features/wireless.md#bk3632-compatible-spi-modules).** Linker uses UART and BK3632 uses SPI. Both drivers support Bluetooth profiles and 2.4 GHz receivers. See the [wireless guide](docs/features/wireless.md) for configuration.
 
 ## Keyboards added
@@ -44,6 +43,10 @@ On the RK87 Tri-Mode and Sink87G RGB, `default` includes wireless and [PQP over 
 | [Royal Kludge Sink87G RGB](keyboards/royal_kludge/rk87/) | USB NKRO, media keys, Esc Bootmagic, PQP remapping and 2.4 GHz typing tested on revision 2101. PQMK adds experimental Bluetooth Classic and BLE support beyond the vendor's USB and 2.4 GHz modes. |
 
 The RK87 Tri-Mode and Sink87G RGB ports are experimental and use different radio pins. **Do not cross-flash their images.**
+
+## Contributions merged upstream
+
+- **[ChibiOS-Contrib #472](https://github.com/ChibiOS/ChibiOS-Contrib/pull/472).** We added atomic GPIO pin access and software-triggered peripheral DMA (PDMA) transfers to the NuMicro NUC126 port. On the [Ducky One 3](keyboards/ducky/one3/), PDMA streams RGB data while the CPU scans the keyboard.
 
 ## Getting started
 
